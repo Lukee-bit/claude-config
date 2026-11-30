@@ -30,7 +30,7 @@ Download or clone this repo, then double-click:
 
 It installs what is missing (Git, Node, uv, Python, and on a Mac Homebrew), finds which of **Claude Code, Cursor and OpenCode** are on the machine, and asks what to set up. Press Enter for the recommended choice, all detected harnesses. A harness that is missing can be installed from the same menu. When it finishes it checks the result (MCP gateway, each harness, the browser service) and prints PASS or FAIL for each check. Re-running it is safe: nothing is duplicated and replaced files are kept as `*.bak-YYYYMMDD`. A full log is written to `~/.claude-tools/install-<date>.log`.
 
-Without a menu (scripts and agents): `pwsh ./setup/setup.ps1 -All -Yes` on Windows, `./setup/setup.sh --all --yes` on a Mac; `-Only claude,cursor,opencode` (`--only` on a Mac) names the harnesses and installs any that is missing. A ZIP download (no `.git`) is turned into a checkout of this branch so `config-sync` updates work.
+Without a menu (scripts and agents): `pwsh ./setup/setup.ps1 -All -Yes` on Windows, `./setup/setup.sh --all --yes` on a Mac; `-Only claude,cursor,opencode` (`--only` on a Mac) names the harnesses and installs any that is missing. To refresh an existing install: `Update.cmd` / `Update.command`, or `pwsh ./setup/setup.ps1 -Update -Yes` / `./setup/setup.sh --update --yes`, or `config-sync apply`. A ZIP download (no `.git`) is turned into a checkout of this branch so `config-sync` updates work.
 
 ## Supported harnesses and systems
 
@@ -129,6 +129,7 @@ Kwipu, lumen, Caveman and the launchd services are set up by the installer itsel
 
 ```
 Install.cmd        Windows double-click installer (Install.command on macOS)
+Update.cmd         Windows double-click updater (Update.command on macOS)
 setup/             setup.ps1 / setup.sh: detect, choose, install, verify
 install.*          base installers (tools, MCP gateway, skills, plugins, services)
 claude/            CLAUDE.md, RTK.md, settings.json (hooks, plugins, env), commands/, hooks/, mcpServers.json, plugins.json
@@ -159,7 +160,7 @@ INSTALL-FOR-AGENTS.md  steps for an agent given this repo
 ## Keeping it current
 Tool and skill versions are pinned in `tools/` (and vendored under `skills/`) from the upstream map in `tools/stack-sources.json`. `.github/workflows/update-stack-tools.yml` runs daily, refreshes every pin and vendored skill from its source repo via `bin/update-stack-tools`, commits to `main`, and `sync-comet` then merges into `comet`. A fresh install therefore gets the latest stack the automation has applied.
 
-On a machine that already has the config: `~/.claude-tools/bin/config-sync status` (or `/config-update`) pulls the repo and re-runs the installer. After changing the stack by hand, run `python3 export.py`, review `git diff`, commit. The script scans its output for secret-like strings and stops if it finds any. Never add `~/.claude.json`, transcripts, `obsidian.env` or `.env` files. To refresh pins/skills locally: `python3 bin/update-stack-tools`.
+On a machine that already has the config: double-click `Update.cmd` / `Update.command`, or run `~/.claude-tools/bin/config-sync apply` (or `/config-update`). That pulls the recorded clone, refreshes pinned tools, and re-runs setup for the harnesses this machine uses. Re-running `Install.cmd` / `Install.command` also pulls and refreshes when the clone is already present. After changing the stack by hand, run `python3 export.py`, review `git diff`, commit. The script scans its output for secret-like strings and stops if it finds any. Never add `~/.claude.json`, transcripts, `obsidian.env` or `.env` files. To refresh pins/skills locally: `python3 bin/update-stack-tools`.
 
 ## Source repositories
 Upstream repo for every tool in the stack. `install.sh` installs the Homebrew packages (rtk, ollama, gh) through `brew`; their sites are https://www.rtk-ai.app/ and https://ollama.com/. Links were taken from package metadata, `plugins.json`, the local clones and `gh repo view`.
