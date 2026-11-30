@@ -1,21 +1,47 @@
 #!/usr/bin/env bash
-# claude-config updater (macOS and Windows). Detects when the repo this machine was installed from has moved on.
-#   config-sync check    SessionStart hook: silent unless newer commits exist (checks at most every 6 h)
-#   config-sync status   show applied vs latest revision and the pending CHANGELOG entries
-#   config-sync apply    git pull --ff-only, re-run the installer (config only, backups kept), record the new revision
+# claude-config updater (macOS and Windows).
+# Brings an already-installed machine up to date: pull the recorded clone, refresh tools
+# and harness configs, record the new revision.
+#
+#   config-sync check                 silent unless newer commits exist (at most every 6 h)
+#   config-sync status                applied vs latest + pending CHANGELOG
+#   config-sync apply [options]       pull + re-run setup (tools + harnesses)
+#   config-sync update [options]      alias for apply
+#
+# apply/update options:
+#   --no-tools              skip package installs (config/skills/MCP only)
+#   --harnesses a,b,c       only these harnesses (default: previously chosen, else all detected)
+#   --yes                   no prompts (always set for apply)
 set -u
 . "$(dirname "$0")/_platform.sh"
 CT="$HOME/.claude-tools"
-REPO="$(cat "$CT/config-repo" 2>/dev/null)"
-[ -n "$REPO" ] && [ -d "$REPO/.git" ] || { [ "${1:-check}" = check ] && exit 0; echo "config-sync: repo path not recorded; run the installer once from your clone"; exit 1; }
-applied="$(cat "$CT/.config-rev" 2>/dev/null)"
+REPO="$(cat "$CT/config-repo" 2>/dev/null | tr -d '\r')"
+[ -n "$REPO" ] && [ -e "$REPO/.git" ] || { [ "${1:-check}" = check ] && exit 0; echo "config-sync: repo path not recorded; run Install.cmd / Install.command once from your clone"; exit 1; }
+applied="$(cat "$CT/.config-rev" 2>/dev/null | tr -d '\r')"
 latest() { git -C "$REPO" rev-parse '@{u}' 2>/dev/null; }
-pending() { # CHANGELOG lines added between the applied revision and $1
+pending() {
   if [ -n "$applied" ] && git -C "$REPO" cat-file -e "$applied" 2>/dev/null; then
     git -C "$REPO" diff "$applied" "$1" -- CHANGELOG.md | grep '^+' | grep -v '^+++' | sed 's/^+//'
-  else git -C "$REPO" show "$1:CHANGELOG.md" 2>/dev/null | head -30; fi
+  else git -C "$REPO" show "$1:CHANGELOG.md" 2>/dev/null | head -40; fi
 }
-case "${1:-check}" in
+
+cmd="${1:-check}"
+shift || true
+NO_TOOLS=0
+HARNESSES=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --no-tools) NO_TOOLS=1;;
+    --harnesses) HARNESSES="${2:-}"; shift;;
+    --harnesses=*) HARNESSES="${1#--harnesses=}";;
+    --yes|-y) :;;
+    -h|--help) echo "usage: config-sync check|status|apply|update [--no-tools] [--harnesses a,b,c]"; exit 0;;
+    *) echo "config-sync: unknown option: $1"; exit 2;;
+  esac
+  shift
+done
+
+case "$cmd" in
   check)
     stamp="$CT/.config-checked"
     [ -f "$stamp" ] && [ -z "$(find "$stamp" -mmin +360 2>/dev/null)" ] && exit 0
@@ -26,11 +52,52 @@ case "${1:-check}" in
     pending "$new" | head -40;;
   status)
     git -C "$REPO" fetch -q origin 2>/dev/null; new="$(latest)"
-    echo "applied: ${applied:-unknown}"; echo "latest:  ${new:-unknown}"; [ "$new" = "$applied" ] && echo "up to date" || pending "$new";;
-  apply)
-    git -C "$REPO" pull --ff-only -q || { echo "config-sync: pull failed (local changes in $REPO?)"; exit 1; }
-    if [ "$CC_OS" = windows ]; then pwsh -NoProfile -File "$(cc_winpath "$REPO/install.ps1")" -NoTools || exit 1
-    else (cd "$REPO" && bash ./install.sh --no-tools) || exit 1; fi
-    git -C "$REPO" rev-parse HEAD > "$CT/.config-rev"; echo "config-sync: applied $(cat "$CT/.config-rev")";;
-  *) echo "usage: config-sync check|status|apply"; exit 2;;
+    echo "repo:     $REPO"
+    echo "branch:   $(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null)"
+    echo "applied:  ${applied:-unknown}"
+    echo "latest:   ${new:-unknown}"
+    if [ -n "$new" ] && [ "$new" = "$applied" ]; then echo "up to date"
+    else
+      echo "pending:"
+      pending "${new:-HEAD}" | head -40
+      echo "Update with:  config-sync apply"
+      echo "Or double-click Update.cmd / Update.command (or re-run Install)."
+    fi
+    if [ -f "$CT/harnesses" ]; then echo "harnesses: $(tr -d '\r' < "$CT/harnesses")"
+    else echo "harnesses: (not recorded yet — next apply/setup will save them)"; fi;;
+  apply|update)
+    echo "config-sync: updating from $REPO"
+    git -C "$REPO" fetch -q origin || { echo "config-sync: fetch failed"; exit 1; }
+    if ! git -C "$REPO" pull --ff-only -q; then
+      echo "config-sync: pull failed (local changes in $REPO?). Commit, stash, or discard them, then retry."
+      exit 1
+    fi
+    # After pull, re-exec the repo copy so this apply uses the latest updater (not a stale ~/.claude-tools/bin copy).
+    self="$(cc_path "$REPO/bin/config-sync")"
+    if [ -f "$self" ] && [ "$(cc_path "$0")" != "$self" ]; then
+      reargs=(apply)
+      [ "$NO_TOOLS" -eq 1 ] && reargs+=(--no-tools)
+      [ -n "$HARNESSES" ] && reargs+=(--harnesses "$HARNESSES")
+      exec bash "$self" "${reargs[@]}"
+    fi
+    # Prefer harnesses the user chose before; allow override; else setup detects.
+    if [ -z "$HARNESSES" ] && [ -f "$CT/harnesses" ]; then
+      HARNESSES="$(tr -d '\r\n' < "$CT/harnesses")"
+    fi
+    if [ "$CC_OS" = windows ]; then
+      winrepo="$(cc_winpath "$REPO")"
+      args=(-Update -Yes)
+      [ "$NO_TOOLS" -eq 1 ] && args+=(-NoTools)
+      [ -n "$HARNESSES" ] && args+=(-Only "$HARNESSES")
+      pwsh -NoProfile -ExecutionPolicy Bypass -File "$winrepo/setup/setup.ps1" "${args[@]}" || exit 1
+    else
+      args=(--update --yes)
+      [ "$NO_TOOLS" -eq 1 ] && args+=(--no-tools)
+      [ -n "$HARNESSES" ] && args+=(--only "$HARNESSES")
+      (cd "$REPO" && bash ./setup/setup.sh "${args[@]}") || exit 1
+    fi
+    git -C "$REPO" rev-parse HEAD > "$CT/.config-rev"
+    echo "config-sync: applied $(tr -d '\r' < "$CT/.config-rev")"
+    echo "Restart the harnesses you use (fully quit and reopen) so they pick up the update.";;
+  *) echo "usage: config-sync check|status|apply|update [--no-tools] [--harnesses a,b,c]"; exit 2;;
 esac

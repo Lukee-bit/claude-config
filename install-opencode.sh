@@ -34,6 +34,11 @@ place() {
 say "OpenCode config (~/.config/opencode)"
 place opencode/AGENTS.md "$OC/AGENTS.md"
 for f in opencode/commands/*.md; do place "$f" "$OC/commands/$(basename "$f")"; done
+# ask and modularize come from Luke's skills (cloned by install.sh)
+for t in ask modularize; do
+  f="$HOME/.claude-tools/src/lukes-skills/plugins/$t/opencode/commands/$t.md"
+  if [ -f "$f" ]; then place "$f" "$OC/commands/$t.md"; else echo "  skipped /$t: run install.sh first (lukes-skills clone missing)"; fi
+done
 place opencode/plugins/claude-config.js "$OC/plugins/claude-config.js"
 if [ $DRY -eq 1 ]; then
   echo "  would render opencode/render.py -> $OC/opencode.json (backup first)"
@@ -49,6 +54,12 @@ if [ $TOOLS -eq 1 ]; then
   run rtk init --global --opencode || true
   say "Caveman (OpenCode provider routes + MCP entry)"
   run caveman setup --yes --agents opencode || true
+  say "Billion-context (OpenCode native plugin; MCP face stays in mcptoon)"
+  if command -v bili >/dev/null; then
+    run bili plugin install opencode || true
+  else
+    echo "  billion-context missing: re-run base install.sh so npm globals include it"
+  fi
 fi
 
 # OpenCode's background service caches config; without a reload `opencode mcp list` stays empty.

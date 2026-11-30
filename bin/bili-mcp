@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# billion-context MCP face for mcptoon (all harnesses). Not registered directly
+# in ~/.claude.json / Cursor / OpenCode — the gateway owns the schema cost.
+# API-path compression still comes from the native lane (Claude SessionStart /
+# OpenCode plugin); this only exposes compress/decompress/search_context/acp_*
+# for on-demand calls.
+set -euo pipefail
+export PATH="/opt/homebrew/bin:$HOME/.local/bin:$PATH"
+. "$(dirname "$0")/_platform.sh"; cc_add_path
+ROOT="$(npm root -g)/billion-context"
+ENTRY="$ROOT/dist/claude-mcp-entry.js"
+if [ ! -f "$ENTRY" ]; then
+  # Fallback: package root mcp.js (same tools; OpenCode-style discovery)
+  ENTRY="$ROOT/dist/mcp.js"
+fi
+if [ ! -f "$ENTRY" ]; then
+  echo "billion-context not installed globally (missing $ROOT/dist); re-run the installer" >&2
+  exit 1
+fi
+exec node "$ENTRY" "$@"

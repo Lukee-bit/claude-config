@@ -50,9 +50,19 @@ if (-not $NoTools) {
     Run { winget install -e --id $p --accept-source-agreements --accept-package-agreements --silent } "winget install $p"
   }
   Sync-Path
-  Say 'uv tools'
-  foreach ($t in 'jcodemunch-mcp', 'mcp-obsidian', 'mcptoon', 'obsidian-wiki', 'specify-cli', 'semgrep') { Run { uv tool install $t } "uv tool install $t" }
-  Run { uv tool install -p 3.13 serena-agent } 'uv tool install serena-agent'
+  Say 'uv tools (pinned in tools/uv-tools.txt)'
+  $uvPin = @{}
+  foreach ($l in Lines tools/uv-tools.txt) {
+    $parts = $l -split '\s+', 2
+    if ($parts.Count -ge 2) { $uvPin[$parts[0]] = ($parts[1] -replace '^v', '') }
+  }
+  function Uv-Spec([string]$Name) { if ($uvPin.ContainsKey($Name)) { "$Name==$($uvPin[$Name])" } else { $Name } }
+  foreach ($t in 'jcodemunch-mcp', 'mcp-obsidian', 'mcptoon', 'obsidian-wiki', 'specify-cli', 'semgrep') {
+    $spec = Uv-Spec $t
+    Run { uv tool install --force $spec } "uv tool install $spec"
+  }
+  $serena = Uv-Spec serena-agent
+  Run { uv tool install --force -p 3.13 $serena } "uv tool install -p 3.13 $serena"
   Sync-Path
   Say 'npm globals (tools/npm-global.txt, with windows/tools/npm-overrides.txt)'
   $ov = @{}; foreach ($l in Lines windows/tools/npm-overrides.txt) { $ov[$l.Substring(0, $l.LastIndexOf('@'))] = $l }
@@ -115,17 +125,63 @@ elseif (-not $DryRun) {
   python -c "import json,os,sys; p=os.path.expanduser('~/.claude.json'); c=json.load(open(p,encoding='utf-8')) if os.path.exists(p) else {}; n=json.load(open(sys.argv[1],encoding='utf-8')); c.setdefault('mcpServers',{}).update(n); json.dump(c,open(p,'w',encoding='utf-8'),indent=2); print('  merged:',', '.join(n))" "$Tmp/mcps.json"
 }
 
-Say 'Third-party repos built from source (tools/git-sources.txt)'
+Say 'External repos (tools/git-sources.txt)'
 foreach ($l in Lines tools/git-sources.txt) {
   $name, $url, $rev = $l -split '\s+'
   $dir = if ($name -eq 'Kwipu') { "$HOME/.claude-tools/Kwipu" } else { "$HOME/.claude-tools/src/$name" }
-  if (Test-Path $dir) { Write-Host "  $name present"; continue }
+  if (Test-Path $dir) {
+    if ($name -eq 'lukes-skills') { Run { git -C $dir fetch -q origin 2>$null; git -C $dir checkout -q $rev } "update $name @ $rev" } else { Write-Host "  $name present" }
+    continue
+  }
   Run { New-Item -ItemType Directory -Force (Split-Path $dir) | Out-Null; git clone $url $dir; git -C $dir checkout $rev } "clone $name @ $rev"
 }
 if (-not $DryRun) {
   $kw = "$HOME/.claude-tools/Kwipu"
   if ((Test-Path $kw) -and -not (Test-Path "$kw/.venv/Scripts/python.exe")) { uv venv "$kw/.venv" --python 3.13; uv pip install --python "$kw/.venv/Scripts/python.exe" -r "$kw/requirements.txt" }
 }
+
+Say 'agent-handoff (Luke''s skills) with the mcptoon, obsidian and codegraph outputs on'
+$ah = "$HOME/.claude-tools/src/lukes-skills/plugins/agent-handoff/bin/agent_handoff.py"
+if (Test-Path $ah) {
+  Place $ah "$HOME/.claude-tools/bin/agent-handoff"
+  $ahcfg = Join-Path $Tmp 'agent-handoff.json'
+  if (-not $DryRun) {
+    New-Item -ItemType Directory -Force $Tmp | Out-Null
+    Set-Content $ahcfg -Encoding utf8 -Value @'
+{
+  "integrations": { "mcptoon": true, "obsidian": true, "codegraph": true },
+  "claudeMemoryLink": true,
+  "summary": { "enabled": true, "model": "haiku" },
+  "backupDir": "~/.claude-tools/backups",
+  "obsidian": { "profileSeed": "~/.claude-tools/default-vault/_meta/profile.md" }
+}
+'@
+  }
+  Place $ahcfg "$HOME/.config/agent-handoff/config.json"
+} elseif ($DryRun) { Write-Host '  would place agent-handoff from lukes-skills' }
+elseif (Test-Path "$HOME/.claude-tools/bin/agent-handoff") { Write-Warning 'lukes-skills clone missing: keeping the installed agent-handoff' }
+else { throw 'lukes-skills clone missing: agent-handoff cannot be installed' }
+
+Say 'vault-bootstrap, ask and modularize (Luke''s skills) with the Local REST API plugin setup on'
+$ls = "$HOME/.claude-tools/src/lukes-skills/plugins"
+if (Test-Path "$ls/vault-bootstrap/bin/vault_bootstrap.py") {
+  Place "$ls/vault-bootstrap/bin/vault_bootstrap.py" "$HOME/.claude-tools/bin/vault-bootstrap"
+  Place "$ls/vault-bootstrap/bin/obsidian_trust.py" "$HOME/.claude-tools/bin/obsidian_trust.py"
+  $vbcfg = Join-Path $Tmp 'vault-bootstrap.json'
+  if (-not $DryRun) {
+    New-Item -ItemType Directory -Force $Tmp | Out-Null
+    Set-Content $vbcfg -Encoding utf8 -Value @'
+{
+  "integrations": { "localRestApi": true },
+  "localRestApi": { "pluginDir": "~/.claude-tools/obsidian-plugins", "keyFile": "~/.claude-tools/obsidian.env", "trust": true }
+}
+'@
+  }
+  Place $vbcfg "$HOME/.config/vault-bootstrap/config.json"
+  if (-not $SkipClaudeConfig) { foreach ($t in 'ask', 'modularize') { Place "$ls/$t/commands/$t.md" "$HOME/.claude/commands/$t.md" } }
+} elseif ($DryRun) { Write-Host '  would place vault-bootstrap, ask and modularize from lukes-skills' }
+elseif (Test-Path "$HOME/.claude-tools/bin/vault-bootstrap") { Write-Warning 'lukes-skills clone missing: keeping the installed vault-bootstrap' }
+else { throw 'lukes-skills clone missing: vault-bootstrap cannot be installed' }
 
 Say 'Obsidian Local REST API plugin (copied into each vault by bin/vault-bootstrap)'
 $pl = "$HOME/.claude-tools/obsidian-plugins/obsidian-local-rest-api"
@@ -193,9 +249,34 @@ if ((Get-Command caveman -ErrorAction SilentlyContinue) -and -not $DryRun -and $
 elseif ($DryRun) { Write-Host "  would: caveman setup --yes --agents $($cmAgents -join ',') and register the proxy on the route Caveman records" }
 else { Write-Host '  @caveman-ai/cli is missing: re-run the installer once its npm install has succeeded' }
 
+# Billion-context (all harnesses share the mcptoon MCP face). Claude native nests
+# through caveman via BILI_CLAUDE_UPSTREAM; OpenCode gets the native plugin.
+# Direct user-scope bili MCP is stripped so schemas stay behind mcptoon.
+Say 'Billion-context (bili) — Claude nest via caveman; OpenCode native plugin; MCP via mcptoon'
+if ($DryRun) {
+  Write-Host '  would: bili plugin install claude/opencode (per harness) and strip direct bili MCP from ~/.claude.json'
+} elseif (Get-Command bili -ErrorAction SilentlyContinue) {
+  if (-not $SkipClaudeConfig) {
+    $upstream = $null
+    if (Test-Path "$HOME/.claude/settings.json") {
+      $upstream = (Get-Content "$HOME/.claude/settings.json" -Raw | ConvertFrom-Json).env.ANTHROPIC_BASE_URL
+    }
+    if ($upstream -and ($upstream -notmatch '/bili/')) { $env:BILI_CLAUDE_UPSTREAM = $upstream }
+    Run { bili plugin install claude } 'bili plugin install claude (upstream=caveman)'
+    Remove-Item Env:BILI_CLAUDE_UPSTREAM -ErrorAction SilentlyContinue
+  }
+  if ($Harnesses -match 'opencode') {
+    Run { bili plugin install opencode } 'bili plugin install opencode'
+  }
+  Run { python "$PSScriptRoot\bin\strip-direct-bili-mcp" } 'strip direct bili MCP (mcptoon owns the face)'
+} else {
+  Write-Host '  billion-context missing: re-run once its npm install has succeeded'
+}
+
 if (-not $DryRun) {
   New-Item -ItemType Directory -Force "$HOME/.claude-tools" | Out-Null
   (Get-Location).Path -replace '\\', '/' | Set-Content "$HOME/.claude-tools/config-repo" -Encoding ascii
   (git rev-parse HEAD 2>$null) | Set-Content "$HOME/.claude-tools/.config-rev" -Encoding ascii
 }
 Say 'Done. Remaining by hand: Comet (debug port via bin/comet-cdp), figcraft app, open Obsidian once per vault, restart Claude Code, run `mcptoon doctor`. See windows/README.md.'
+

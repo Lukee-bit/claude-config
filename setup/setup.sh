@@ -4,14 +4,15 @@
 # Double-click Install.command (it launches this). Agents and scripts can skip every prompt:
 #   ./setup/setup.sh --all --yes                  every harness already installed, no questions
 #   ./setup/setup.sh --only claude,cursor,opencode --yes   exactly these; installs any that is missing
+#   ./setup/setup.sh --update --yes               pull latest + refresh tools and previously chosen harnesses
 #   ./setup/setup.sh --dry-run                    print what would happen, change nothing
 #   --no-tools                                    config only (skip brew/uv/npm/ollama package installs)
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 ROOT="$PWD"
-ALL=0; YES=0; ONLY=""; DRY=0; NOTOOLS=0; PENDING=0
+ALL=0; YES=0; UPDATE=0; ONLY=""; DRY=0; NOTOOLS=0; PENDING=0
 while [ $# -gt 0 ]; do case "$1" in
-  --all) ALL=1;; --yes|-y) YES=1;; --dry-run) DRY=1;; --no-tools) NOTOOLS=1;;
+  --all) ALL=1;; --yes|-y) YES=1;; --update) UPDATE=1; YES=1;; --dry-run) DRY=1;; --no-tools) NOTOOLS=1;;
   --only) ONLY="${2:?--only needs a list}"; shift;; --only=*) ONLY="${1#*=}";;
   *) echo "unknown flag $1"; exit 2;; esac; shift; done
 
@@ -24,6 +25,7 @@ have() { command -v "$1" >/dev/null 2>&1; }
 [ "$(uname -s)" = Darwin ] || { echo "This setup is for macOS. On Windows double-click Install.cmd."; exit 1; }
 printf '\n  claude-config one-click setup  (macOS)\n  Log: %s\n' "$LOG"
 [ $DRY -eq 1 ] && echo "  DRY RUN: nothing will be changed."
+[ $UPDATE -eq 1 ] && echo "  UPDATE: pull latest config and refresh tools + harnesses."
 export PATH="$HOME/.local/bin:$HOME/.caveman/bin:$PATH"
 brew_env() { for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ -x "$b" ] && { eval "$("$b" shellenv)"; return; }; done; }
 brew_env
@@ -54,7 +56,19 @@ if [ ! -d .git ]; then
        && git checkout -q -f -B "$BRANCH" "origin/$BRANCH" && git branch -q --set-upstream-to "origin/$BRANCH" "$BRANCH"; then note "git checkout of '$BRANCH' created"
     else echo "  note: could not create a git checkout. Install works; updates need a git clone."; fi
   fi
-else note "git checkout present ($(git rev-parse --abbrev-ref HEAD 2>/dev/null))"; fi
+else
+  note "git checkout present ($(git rev-parse --abbrev-ref HEAD 2>/dev/null))"
+  if [ $DRY -eq 0 ] && git rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1; then
+    if [ $UPDATE -eq 1 ] || [ -f "$HOME/.claude-tools/config-repo" ]; then
+      note "pulling latest ..."
+      git fetch -q origin || true
+      if ! git pull --ff-only -q; then
+        echo "git pull --ff-only failed (local changes?). Commit, stash, or discard them, then re-run."; exit 1
+      fi
+      note "now at $(git rev-parse --short HEAD)"
+    fi
+  fi
+fi
 
 # ---- 3. detect harnesses
 say "Detecting harnesses"
@@ -72,6 +86,11 @@ list_labels() { local o=""; for k in $*; do o="${o:+$o, }$(label $k)"; done; ech
 CHOSEN=""
 if [ -n "$ONLY" ]; then
   CHOSEN="$(echo "$ONLY" | tr ',' ' ')"; for c in $CHOSEN; do case " $KEYS " in *" $c "*) ;; *) echo "unknown harness '$c' (use: claude, cursor, opencode)"; exit 2;; esac; done
+elif [ $UPDATE -eq 1 ] && [ -f "$HOME/.claude-tools/harnesses" ]; then
+  CHOSEN="$(tr ',
+' '   ' < "$HOME/.claude-tools/harnesses")"
+  [ -n "$CHOSEN" ] || CHOSEN="$FOUND"
+  note "updating harnesses: $(list_labels $CHOSEN)"
 elif [ $ALL -eq 1 ] || [ $YES -eq 1 ]; then CHOSEN="$FOUND"
 else
   i=0; SETS=()
@@ -135,7 +154,15 @@ case " $CHOSEN " in *" cursor "*)
   grep -q mcptoon "$HOME/.cursor/mcp.json" 2>/dev/null && row "Cursor: ~/.cursor/mcp.json has mcptoon" 1 || row "Cursor: ~/.cursor/mcp.json has mcptoon" 0;; esac
 (echo > /dev/tcp/127.0.0.1/9222) >/dev/null 2>&1 && row "Services: Lightpanda browser (port 9222)" 1 || row "Services: Lightpanda browser (port 9222)" 0
 
+# Remember which harnesses this machine configured so config-sync apply / --update can refresh them.
+if [ $DRY -eq 0 ]; then
+  mkdir -p "$LOGDIR"
+  echo "$CHOSEN" | tr ' ' ',' > "$LOGDIR/harnesses"
+  printf '%s
+' "$ROOT" > "$LOGDIR/config-repo"
+  git rev-parse HEAD > "$LOGDIR/.config-rev" 2>/dev/null || true
+fi
 say "Almost done"
-printf '  Restart: %s  (fully quit and reopen).\n  Sign in once in each harness. Open Obsidian once if you use the vault features.\n  Update later with:  ~/.claude-tools/bin/config-sync status\n  Full log: %s\n' "$(list_labels $CHOSEN)" "$LOG"
+printf '  Restart: %s  (fully quit and reopen).\n  Sign in once in each harness. Open Obsidian once if you use the vault features.\n  Update later: double-click Update.command, or  ~/.claude-tools/bin/config-sync apply\n  Full log: %s\n' "$(list_labels $CHOSEN)" "$LOG"
 [ $FAILS -eq 0 ] && { echo "All checks passed."; exit 0; }
 echo "$FAILS check(s) failed - see above and the log."; exit 1

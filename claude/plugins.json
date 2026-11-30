@@ -27,9 +27,14 @@
     "claude-code-hooks": {
       "source": "github",
       "repo": "karanb192/claude-code-hooks"
+    },
+    "billion-context": {
+      "source": "github",
+      "repo": "ranxianglei/billion-context"
     }
   },
   "enabled": [
+    "billion-context@billion-context",
     "caveman@caveman",
     "context-mode@context-mode",
     "guard-pack@claude-code-hooks",

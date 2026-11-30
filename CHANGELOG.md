@@ -1,10 +1,50 @@
 # Changelog
 
+## 2026-11-30 Billion-context (all harnesses) + Claude opusplan/advisor
+- Added [billion-context](https://github.com/ranxianglei/billion-context) (`bili` @0.1.218) to `tools/npm-global.txt` / `tools/stack-sources.json`.
+- MCP face folded into mcptoon (`bili` via `bin/bili-mcp`); installers strip any direct `~/.claude.json` entry so schemas stay behind the gateway. Shared by Claude Code, Cursor, and OpenCode.
+- Claude Code: marketplace plugin enabled; installer runs `BILI_CLAUDE_UPSTREAM=<caveman> bili plugin install claude` so traffic is Claude → bili → caveman → API. Default model `opusplan`, `advisorModel: opus`.
+- OpenCode: `bili plugin install opencode` from base and `install-opencode.*` (native plugin owns compression; no direct mcp.bili).
+- Cursor: bili tools reachable through mcptoon (same gateway). Optional Override Base URL nesting is documented in upstream bili docs, not forced here.
+- Action: re-run the installer (`config-sync apply` or `Install.cmd` / `Install.command`), then restart each harness. For Claude Code specifically: `config-sync apply --harnesses claude`.
+
 Newest first. `config-sync` shows these lines to Claude when the repo moves ahead of what is installed; `/config-update` applies them.
 Each entry says what changed and whether anything needs doing beyond the re-run installer (`config-sync apply` does the re-run).
 
 ## 2026-11-17 comet branch
 - Main plus the Comet fallback: `playwright-fallback` / `chrome-devtools-fallback` attach to the real Comet profile (port 9223) via `bin/comet-*`. Merge main into this branch after each main change: `git merge origin/main`.
+## 2026-11-30 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @astryxdesign/cli@0.7.17; npm @bilalba/fig-mcp@1.1.5; npm @caveman-ai/cli@5.1.0; npm @colbymchenry/codegraph@1.6.6; npm @fission-ai/openspec@2.2.0; npm agent-desktop@1.3.1; npm agent-device@0.21.44; npm billion-context@0.1.218; npm context-mode@2.2.4; npm npm@12.2.3; npm ui-ux-pro-max-cli@2.15.0; uv jcodemunch-mcp v1.108.510; uv mcp-obsidian v0.2.3; uv mcptoon v0.8.41; uv obsidian-wiki v2026.11.9; uv scancode-toolkit v32.5.0; uv semgrep v1.187.0; uv serena-agent v2.1.0; uv specify-cli v1.4.5; brew gh 2.106.0…
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
+## 2026-11-30 Seamless update for existing installs
+- `config-sync apply` (alias `update`) now pulls the recorded clone, refreshes pinned tools, and re-runs setup for the harnesses this machine uses (saved in `~/.claude-tools/harnesses`). Options: `--no-tools`, `--harnesses cursor,opencode`.
+- Double-click `Update.cmd` / `Update.command`, or re-run `Install.cmd` / `Install.command` / `setup.ps1 -Update -Yes` — existing checkouts pull first, then refresh.
+- Action: `config-sync apply`, or double-click Update. Restart each harness afterward. Skip Claude with `config-sync apply --harnesses cursor,opencode` when Claude Code is busy.
+
+## 2026-11-30 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @astryxdesign/cli@0.7.17; npm @bilalba/fig-mcp@1.1.5; npm @caveman-ai/cli@5.1.0; npm @colbymchenry/codegraph@1.6.6; npm @fission-ai/openspec@2.2.0; npm agent-desktop@1.3.1; npm agent-device@0.21.44; npm context-mode@2.2.4; npm npm@12.2.3; npm ui-ux-pro-max-cli@2.15.0; uv jcodemunch-mcp v1.108.510; uv mcp-obsidian v0.2.3; uv mcptoon v0.8.41; uv obsidian-wiki v2026.11.9; uv scancode-toolkit v32.5.0; uv semgrep v1.187.0; uv serena-agent v2.1.0; uv specify-cli v1.4.5; brew gh 2.106.0; brew node 26.13.1…
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
+## 2026-11-30 Stack tools track upstream automatically
+- Added `tools/stack-sources.json` (upstream map for every pin and vendored skill) and `bin/update-stack-tools` (refreshes npm/uv/brew/git/npx pins, binary release tags, and `skills/` from each source repo). `.github/workflows/update-stack-tools.yml` runs daily and on changes to that map, commits to `main` with the ruleset-bypass deploy key; `sync-comet` then merges into `comet`.
+- Installers now install uv tools at the versions pinned in `tools/uv-tools.txt` (`name==ver`), matching how npm globals are pinned.
+- One-shot refresh applied: Caveman CLI 5.1.0, OpenSpec 2.2.0, context-mode 2.2.4, mcptoon 0.8.41, jCodeMunch 1.108.510, Lightpanda 1.0.6, Context7/Playwright/Chrome DevTools MCP bumps, and vendored skills synced from their upstreams (Orca stubs, astryx, google-maps-scraper left local).
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`. On an existing Caveman install, re-run `caveman setup` after the CLI bump so the proxy matches 5.x.
+
+
+## 2026-11-21 vault-bootstrap, /ask and /modularize move to Luke's skills
+- `vault-bootstrap` (now Python, plus `obsidian_trust.py` beside it), `/ask` and `/modularize` come from https://github.com/Lukee-bit/lukes-skills at the pinned commit in `tools/git-sources.txt`. Same install path (`~/.claude-tools/bin/vault-bootstrap`); `~/.config/vault-bootstrap/config.json` turns the Local REST API plugin setup on, so the vault files are unchanged. `/ask` and `/modularize` lose the named code-search tools (wording is generic). `bin/vault-bootstrap`, `bin/obsidian-trust-vault.py` and the repo copies of the two commands are removed. The OpenCode adapter still lives here; it now runs `vault-bootstrap` with Python.
+- Action: re-run the installer (`config-sync apply`). On Windows the Claude SessionStart hook now runs it with `python`.
+
+## 2026-11-21 agent-handoff moves to Luke's skills
+- `agent-handoff` is now its own tool, in https://github.com/Lukee-bit/lukes-skills (a Claude Code plugin, an Agent Skill and a command). The installers clone it at the pinned commit in `tools/git-sources.txt`, install it to the same path (`~/.claude-tools/bin/agent-handoff`) and write `~/.config/agent-handoff/config.json` with the mcptoon, obsidian and codegraph outputs on, so its output is unchanged. `bin/agent-handoff` is removed from this repo.
+- Action: re-run the installer (`config-sync apply`).
+## 2026-11-21 Docs: Luke's claude-config
+- The project is now named Luke's claude-config. The README opens with what the project is and why (one double-click install, three harnesses from one source, token savings, repo-resident memory, guardrails, auto-update) and its numbers are corrected (18 MCP servers, 280 tools). Headings of the Windows, Cursor and OpenCode READMEs follow. The repository URL, folder name and install paths are unchanged.
+- Action: none.
 ## 2026-11-21 One-click installer
 - `Install.cmd` (Windows) and `Install.command` (macOS) detect the OS and which of Claude Code, Cursor and OpenCode are installed, install missing prerequisites and (on request) missing harnesses, run the installers for the harnesses you pick and verify the result. `setup/setup.ps1` / `setup/setup.sh` hold the logic and take `-All -Yes` / `--all --yes` for agents. A ZIP download becomes a git checkout of the branch in `.config-branch`.
 - Installers no longer need `gh login` (plain HTTPS downloads), install rtk (Windows), lumen, Kwipu, the Obsidian REST plugin and Caveman's proxy service on both OSes, take `-Harnesses` / `--harnesses`, reload the OpenCode service and approve mcptoon in the Cursor CLI.

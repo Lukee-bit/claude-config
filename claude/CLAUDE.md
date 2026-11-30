@@ -51,6 +51,7 @@ Tools behind mcptoon: `mcptoon_call {name: "<server>_<tool>", arguments}`; `mcpt
 - "Where is the logic that...": `lumen_semantic_search`; knowledge graph: `kwipu_query_graph`.
 - Library or framework docs: `context7_resolve-library-id` then `context7_query-docs`. Security scan: semgrep.
 - Output over about 20 lines (logs, JSON, long files): `ctx_execute`/`ctx_search` and print only the answer.
+- Long-session context (compress / decompress / search_context / acp_*): bili through mcptoon (mcptoon_call with `bili_*`). API traffic for Claude Code is nested Claude → bili → caveman → Anthropic; do not register a direct `bili` MCP server.
 
 Project memory (per workspace; lets any harness pick up where another stopped):
 - Session start: read `.agent/handoff.md` and `.agent/memory/MEMORY.md` if present. The obsidian-wiki recap hook also injects vault memory.

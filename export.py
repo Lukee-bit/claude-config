@@ -15,10 +15,10 @@ OUT = Path(__file__).resolve().parent
 CLAUDE = HOME / ".claude"
 TOOLS = HOME / ".claude-tools"
 
-BIN_SCRIPTS = ["agent-handoff", "vault-bootstrap", "spec-bootstrap", "index-bootstrap",
+BIN_SCRIPTS = ["spec-bootstrap", "index-bootstrap",
                "kwipu-mcp", "mcp-obsidian-run", "codegraph-run",
                "comet-cdp", "comet-chrome-devtools", "comet-playwright", "semgrep-mcp-run",
-               "_platform.sh", "obsidian-trust-vault.py", "semgrep-roots-shim.py", "kwipu-build.py", "config-sync"]
+               "_platform.sh", "obsidian-trust-vault.py", "semgrep-roots-shim.py", "kwipu-build.py", "config-sync", "update-stack-tools", "bili-mcp", "strip-direct-bili-mcp"]
 # Third-party skills keep their own licenses; skip app-managed and unknown-origin ones.
 SKILL_SKIP = {"synced", "learned", "codex-transfer"}
 COPY_IGNORE = shutil.ignore_patterns("node_modules", ".git", ".DS_Store", "__pycache__", "*.pyc")
@@ -49,7 +49,7 @@ def run(*cmd: str) -> str:
 
 def main() -> None:
     # hand-maintained files that live in dirs this script regenerates
-    keep = {rel: (OUT / rel).read_bytes() for rel in ("launchd/io.lightpanda.serve.plist", "tools/git-sources.txt", "tools/folded-skills.txt") if (OUT / rel).exists()}
+    keep = {rel: (OUT / rel).read_bytes() for rel in ("launchd/io.lightpanda.serve.plist", "tools/git-sources.txt", "tools/folded-skills.txt", "tools/stack-sources.json") if (OUT / rel).exists()}
     for d in ("claude", "bin", "mcptoon", "launchd", "tools", "skills"):
         shutil.rmtree(OUT / d, ignore_errors=True)
     for rel, data in keep.items():
@@ -75,6 +75,8 @@ def main() -> None:
     for d in ("commands", "hooks"):
         for f in sorted((CLAUDE / d).glob("*")):
             if f.name.startswith("gsd-") or not f.is_file() or f.name in ("managed-hooks-registry.cjs", "package.json"):
+                continue
+            if d == "commands" and f.name in ("ask.md", "modularize.md"):  # installed from Luke's skills
                 continue
             copy_text(f, f"claude/{d}/{f.name}", 0o755 if f.suffix in (".sh", ".mjs") else None)
     # allowlist: ~/.claude.json also holds servers with auth headers (never export those)

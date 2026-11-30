@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Remove a direct user-scope `bili` MCP entry so mcptoon owns the face.
+
+billion-context's `bili plugin install claude` registers compress/decompress/…
+into ~/.claude.json; this stack folds that face into mcptoon instead (same
+tools, gateway schemas). Safe to re-run. Does not touch the managed settings
+block or SessionStart hook that nest Claude through bili → caveman.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+
+def main() -> int:
+    path = Path(os.path.expanduser("~/.claude.json"))
+    if not path.exists():
+        print("  ~/.claude.json absent; skip MCP strip")
+        return 0
+    data = json.loads(path.read_text(encoding="utf-8"))
+    servers = data.get("mcpServers") or {}
+    if "bili" not in servers:
+        print("  no direct bili MCP to remove")
+        return 0
+    del servers["bili"]
+    data["mcpServers"] = servers
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    print("  removed direct bili MCP (mcptoon owns the face)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

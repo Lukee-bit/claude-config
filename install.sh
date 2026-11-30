@@ -39,9 +39,14 @@ command -v claude >/dev/null || echo "note: 'claude' CLI not found; plugin steps
 if [ $TOOLS -eq 1 ]; then
   say "Homebrew packages"
   run brew install rtk ollama node pnpm gh
-  say "uv tools"
-  for t in jcodemunch-mcp mcp-obsidian mcptoon obsidian-wiki specify-cli; do run uv tool install "$t" || true; done
-  run uv tool install -p 3.13 serena-agent || true
+  say "uv tools (pinned in tools/uv-tools.txt)"
+  uv_spec() { # name -> name==ver from tools/uv-tools.txt (latest pin), else name
+    local n="$1" ver
+    ver=$(awk -v n="$n" '$1==n { v=$2; sub(/^v/,"",v); print v; exit }' tools/uv-tools.txt)
+    if [ -n "$ver" ]; then echo "${n}==${ver}"; else echo "$n"; fi
+  }
+  for t in jcodemunch-mcp mcp-obsidian mcptoon obsidian-wiki specify-cli; do run uv tool install --force "$(uv_spec "$t")" || true; done
+  run uv tool install --force -p 3.13 "$(uv_spec serena-agent)" || true
   say "npm globals"
   while read -r pkg; do [ -n "$pkg" ] && [ "${pkg%%@*}" != "npm" ] && run npm install -g "$pkg"; done < tools/npm-global.txt
   say "lumen (single binary)"
@@ -106,10 +111,10 @@ say "Lightpanda (primary browser, Comet is the fallback)"
 if [ $DRY -eq 0 ] && [ ! -x "$HOME/.local/bin/lightpanda" ]; then
   case "$(uname -m)" in arm64) LP=lightpanda-aarch64-macos;; *) LP=lightpanda-x86_64-macos;; esac
   mkdir -p "$HOME/.local/share/lightpanda" "$HOME/.local/bin"
-  fetch "https://github.com/lightpanda-io/browser/releases/download/1.0.3/$LP" "$HOME/.local/share/lightpanda/$LP"
+  fetch "https://github.com/lightpanda-io/browser/releases/download/1.0.6/$LP" "$HOME/.local/share/lightpanda/$LP"
   chmod +x "$HOME/.local/share/lightpanda/$LP"; xattr -d com.apple.quarantine "$HOME/.local/share/lightpanda/$LP" 2>/dev/null || true
   ln -sf "$HOME/.local/share/lightpanda/$LP" "$HOME/.local/bin/lightpanda"
-else echo "  would install lightpanda 1.0.3 from GitHub releases (or already present)"; fi
+else echo "  would install lightpanda 1.0.6 from GitHub releases (or already present)"; fi
 say "FigCraft CLI + MCP server (design; the app itself is a manual download from the figcraft releases page)"
 if [ $DRY -eq 0 ] && [ ! -x "$HOME/.artcraft/bin/figcraft-cli" ]; then
   FT=$(mktemp -d); mkdir -p "$HOME/.artcraft/bin"
@@ -133,17 +138,59 @@ json.dump(d, open(p, "w"), indent=2)
 PY
 else echo "  would add lightpanda to Claude Desktop config"; fi
 
-say "Third-party repos built from source (tools/git-sources.txt)"
+say "External repos (tools/git-sources.txt)"
 while read -r name url rev; do
   [ -z "$name" ] && continue; case "$name" in \#*) continue;; esac
   if [ "$name" = Kwipu ]; then dir="$HOME/.claude-tools/Kwipu"; else dir="$HOME/.claude-tools/src/$name"; fi
-  if [ -d "$dir" ]; then echo "  $name present"; continue; fi
+  if [ -d "$dir" ]; then
+    if [ "$name" = lukes-skills ]; then
+      if [ $DRY -eq 1 ]; then echo "  would update $name @ $rev"; else git -C "$dir" fetch -q origin 2>/dev/null; git -C "$dir" checkout -q "$rev"; fi
+    else echo "  $name present"; fi
+    continue
+  fi
   if [ $DRY -eq 1 ]; then echo "  would clone $name @ $rev"; continue; fi
   mkdir -p "$(dirname "$dir")" && git clone -q "$url" "$dir" && git -C "$dir" checkout -q "$rev"
 done < tools/git-sources.txt
 if [ $DRY -eq 0 ] && [ -d "$HOME/.claude-tools/Kwipu" ] && [ ! -x "$HOME/.claude-tools/Kwipu/.venv/bin/python" ]; then
   UV_LINK_MODE=copy uv venv "$HOME/.claude-tools/Kwipu/.venv" --python 3.13 && UV_LINK_MODE=copy uv pip install --python "$HOME/.claude-tools/Kwipu/.venv/bin/python" -r "$HOME/.claude-tools/Kwipu/requirements.txt"
 fi
+say "agent-handoff (Luke's skills) with the mcptoon, obsidian and codegraph outputs on"
+AH="$HOME/.claude-tools/src/lukes-skills/plugins/agent-handoff/bin/agent_handoff.py"
+if [ $DRY -eq 1 ]; then echo "  would place agent-handoff from lukes-skills and write its config"
+elif [ -f "$AH" ]; then
+  place "$AH" "$HOME/.claude-tools/bin/agent-handoff"; chmod +x "$HOME/.claude-tools/bin/agent-handoff"
+  AHCFG="$(mktemp)"
+  cat > "$AHCFG" <<'JSON'
+{
+  "integrations": { "mcptoon": true, "obsidian": true, "codegraph": true },
+  "claudeMemoryLink": true,
+  "summary": { "enabled": true, "model": "haiku" },
+  "backupDir": "~/.claude-tools/backups",
+  "obsidian": { "profileSeed": "~/.claude-tools/default-vault/_meta/profile.md" }
+}
+JSON
+  place "$AHCFG" "$HOME/.config/agent-handoff/config.json"; rm -f "$AHCFG"
+elif [ -x "$HOME/.claude-tools/bin/agent-handoff" ]; then echo "  warning: lukes-skills clone missing, keeping the installed agent-handoff"
+else echo "  lukes-skills clone missing: agent-handoff cannot be installed"; exit 1; fi
+
+say "vault-bootstrap, ask and modularize (Luke's skills) with the Local REST API plugin setup on"
+LS="$HOME/.claude-tools/src/lukes-skills/plugins"
+if [ $DRY -eq 1 ]; then echo "  would place vault-bootstrap, ask and modularize from lukes-skills"
+elif [ -f "$LS/vault-bootstrap/bin/vault_bootstrap.py" ]; then
+  place "$LS/vault-bootstrap/bin/vault_bootstrap.py" "$HOME/.claude-tools/bin/vault-bootstrap"; chmod +x "$HOME/.claude-tools/bin/vault-bootstrap"
+  place "$LS/vault-bootstrap/bin/obsidian_trust.py" "$HOME/.claude-tools/bin/obsidian_trust.py"
+  VBCFG="$(mktemp)"
+  cat > "$VBCFG" <<'JSON'
+{
+  "integrations": { "localRestApi": true },
+  "localRestApi": { "pluginDir": "~/.claude-tools/obsidian-plugins", "keyFile": "~/.claude-tools/obsidian.env", "trust": true }
+}
+JSON
+  place "$VBCFG" "$HOME/.config/vault-bootstrap/config.json"; rm -f "$VBCFG"
+  for t in ask modularize; do place "$LS/$t/commands/$t.md" "$HOME/.claude/commands/$t.md"; done
+elif [ -x "$HOME/.claude-tools/bin/vault-bootstrap" ]; then echo "  warning: lukes-skills clone missing, keeping the installed vault-bootstrap"
+else echo "  lukes-skills clone missing: vault-bootstrap cannot be installed"; exit 1; fi
+
 say "Obsidian Local REST API plugin (copied into each vault by bin/vault-bootstrap)"
 PLG="$HOME/.claude-tools/obsidian-plugins/obsidian-local-rest-api"
 if [ $DRY -eq 0 ] && [ ! -f "$PLG/main.js" ]; then
@@ -213,6 +260,31 @@ PY
     [ $WITH_CLAUDE -eq 1 ] && { caveman doctor claude --fix || true; }
   fi
 else echo "  @caveman-ai/cli is missing: re-run the installer once its npm install has succeeded"; fi
+
+say "Billion-context (bili) — Claude nest via caveman; OpenCode native plugin; MCP via mcptoon"
+if [ $DRY -eq 1 ]; then
+  echo "  would: bili plugin install claude/opencode (per harness) and strip direct bili MCP from ~/.claude.json"
+elif command -v bili >/dev/null; then
+  if [ $WITH_CLAUDE -eq 1 ]; then
+    UPSTREAM=$(python3 - <<'PY'
+import json, os
+p = os.path.expanduser("~/.claude/settings.json")
+if os.path.exists(p):
+    u = (json.load(open(p)).get("env") or {}).get("ANTHROPIC_BASE_URL") or ""
+    print(u)
+PY
+)
+    if [ -n "$UPSTREAM" ] && [[ "$UPSTREAM" != *"/bili/"* ]]; then
+      export BILI_CLAUDE_UPSTREAM="$UPSTREAM"
+    fi
+    run bili plugin install claude || true
+    unset BILI_CLAUDE_UPSTREAM
+  fi
+  case ",$HARNESSES," in *,opencode,*) run bili plugin install opencode || true;; esac
+  run python3 ./bin/strip-direct-bili-mcp || true
+else
+  echo "  billion-context missing: re-run once its npm install has succeeded"
+fi
 
 mkdir -p "$HOME/.claude-tools"
 if [ $DRY -eq 0 ]; then pwd > "$HOME/.claude-tools/config-repo"; git rev-parse HEAD > "$HOME/.claude-tools/.config-rev" 2>/dev/null || true; fi

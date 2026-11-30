@@ -31,6 +31,11 @@ Say 'OpenCode config (~/.config/opencode)'
 # at runtime (claude-config.js) or in render.py.
 Place opencode/AGENTS.md "$OC/AGENTS.md"
 foreach ($f in (Get-ChildItem opencode/commands -File)) { Place $f.FullName "$OC/commands/$($f.Name)" }
+# ask and modularize come from Luke's skills (cloned by install.ps1)
+foreach ($t in 'ask', 'modularize') {
+  $f = "$HOME/.claude-tools/src/lukes-skills/plugins/$t/opencode/commands/$t.md"
+  if (Test-Path $f) { Place $f "$OC/commands/$t.md" } else { Write-Host "  skipped /${t}: run install.ps1 first (lukes-skills clone missing)" }
+}
 Place opencode/plugins/claude-config.js "$OC/plugins/claude-config.js"
 if ($DryRun) { Write-Host '  would render opencode/render.py -> ~/.config/opencode/opencode.json (backup first)' }
 else {
@@ -45,6 +50,12 @@ if (-not $NoTools) {
   Run { rtk init --global --opencode } 'rtk init --global --opencode'
   Say 'Caveman (OpenCode provider routes + MCP entry)'
   Run { caveman setup --yes --agents opencode } 'caveman setup --yes --agents opencode'
+  Say 'Billion-context (OpenCode native plugin; MCP face stays in mcptoon)'
+  if (Get-Command bili -ErrorAction SilentlyContinue) {
+    Run { bili plugin install opencode } 'bili plugin install opencode'
+  } else {
+    Write-Host '  billion-context missing: re-run base install.ps1 so npm globals include it'
+  }
 }
 
 # OpenCode's background service caches config; without a reload `opencode mcp list` stays empty.
