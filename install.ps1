@@ -59,10 +59,10 @@ if (-not $NoTools) {
   function Uv-Spec([string]$Name) { if ($uvPin.ContainsKey($Name)) { "$Name==$($uvPin[$Name])" } else { $Name } }
   foreach ($t in 'jcodemunch-mcp', 'mcp-obsidian', 'mcptoon', 'obsidian-wiki', 'specify-cli', 'semgrep') {
     $spec = Uv-Spec $t
-    Run { uv tool install $spec } "uv tool install $spec"
+    Run { uv tool install --force $spec } "uv tool install $spec"
   }
   $serena = Uv-Spec serena-agent
-  Run { uv tool install -p 3.13 $serena } "uv tool install -p 3.13 $serena"
+  Run { uv tool install --force -p 3.13 $serena } "uv tool install -p 3.13 $serena"
   Sync-Path
   Say 'npm globals (tools/npm-global.txt, with windows/tools/npm-overrides.txt)'
   $ov = @{}; foreach ($l in Lines windows/tools/npm-overrides.txt) { $ov[$l.Substring(0, $l.LastIndexOf('@'))] = $l }

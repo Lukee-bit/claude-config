@@ -187,7 +187,7 @@ $bad = @($rows | Where-Object Result -eq 'FAIL')
 if (-not $DryRun) {
   New-Item -ItemType Directory -Force $LogDir | Out-Null
   ($chosen -join ',') | Set-Content "$LogDir/harnesses" -Encoding ascii
-  (Get-Location).Path -replace '\', '/' | Set-Content "$LogDir/config-repo" -Encoding ascii
+  ([string](Get-Location).Path).Replace([char]0x5C, '/') | Set-Content "$LogDir/config-repo" -Encoding ascii
   (git rev-parse HEAD 2>$null) | Set-Content "$LogDir/.config-rev" -Encoding ascii
 }
 Say 'Almost done'
