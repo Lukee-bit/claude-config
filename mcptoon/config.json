@@ -157,6 +157,7 @@
         "__HOME__/.claude-tools/bin/comet-chrome-devtools"
       ],
       "args": []
+<<<<<<< HEAD
     },
     "bili": {
       "transport": "stdio",
@@ -164,6 +165,8 @@
         "__HOME__/.claude-tools/bin/bili-mcp"
       ],
       "args": []
+=======
+>>>>>>> origin/comet
     }
   }
 }
