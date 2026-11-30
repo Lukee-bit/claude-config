@@ -1,6 +1,6 @@
 name: Sync comet branch
 # `comet` is main plus one deviation: the fallback browser. Every push to main is merged into it.
-# A conflict fails the run (red X) and leaves `comet` untouched; merge by hand then.
+# CHANGELOG.md uses merge=union. mcptoon/config.json keeps main's pins and comet's Comet fallbacks.
 on:
   push:
     branches: [main]
@@ -25,9 +25,42 @@ jobs:
           fetch-depth: 0
       - name: Merge main into comet
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # comet and main both prepend entries to CHANGELOG.md, so a text merge always conflicts; keep both sides.
+          mkdir -p .git/info
           echo 'CHANGELOG.md merge=union' >> .git/info/attributes
-          git merge --no-edit -m "Merge main into comet" origin/main
+
+          # Remember comet's Comet-only fallback server entries before the merge.
+          python3 - <<'PY'
+          import json, pathlib
+          cfg = json.loads(pathlib.Path("mcptoon/config.json").read_text())
+          keep = {k: cfg["servers"][k] for k in ("playwright-fallback", "chrome-devtools-fallback") if k in cfg.get("servers", {})}
+          pathlib.Path("/tmp/comet-fallbacks.json").write_text(json.dumps(keep))
+          PY
+
+          if git merge --no-edit -m "Merge main into comet" origin/main; then
+            echo "Clean merge."
+          else
+            # Expected conflict: version pins on main vs Comet fallback wiring on comet.
+            if git diff --name-only --diff-filter=U | grep -qx 'mcptoon/config.json'; then
+              python3 - <<'PY'
+          import json, pathlib, subprocess
+          # Prefer main's tree for pins, then restore comet fallbacks.
+          main = json.loads(subprocess.check_output(["git", "show", "origin/main:mcptoon/config.json"], text=True))
+          keep = json.loads(pathlib.Path("/tmp/comet-fallbacks.json").read_text())
+          main.setdefault("servers", {}).update(keep)
+          pathlib.Path("mcptoon/config.json").write_text(json.dumps(main, indent=2) + "\n")
+          PY
+              git add mcptoon/config.json
+            fi
+            # Any other unresolved path still fails the job.
+            if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
+              echo "Unresolved conflicts:"
+              git diff --name-only --diff-filter=U
+              exit 1
+            fi
+            git commit --no-edit -m "Merge main into comet"
+          fi
           git push origin comet
