@@ -3,6 +3,11 @@
 Newest first. `config-sync` shows these lines to Claude when the repo moves ahead of what is installed; `/config-update` applies them.
 Each entry says what changed and whether anything needs doing beyond the re-run installer (`config-sync apply` does the re-run).
 
+## 2026-11-30 Seamless update for existing installs
+- `config-sync apply` (alias `update`) now pulls the recorded clone, refreshes pinned tools, and re-runs setup for the harnesses this machine uses (saved in `~/.claude-tools/harnesses`). Options: `--no-tools`, `--harnesses cursor,opencode`.
+- Double-click `Update.cmd` / `Update.command`, or re-run `Install.cmd` / `Install.command` / `setup.ps1 -Update -Yes` — existing checkouts pull first, then refresh.
+- Action: `config-sync apply`, or double-click Update. Restart each harness afterward. Skip Claude with `config-sync apply --harnesses cursor,opencode` when Claude Code is busy.
+
 ## 2026-11-30 Stack tools refreshed from upstream
 - Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
 - Version bumps: npm @astryxdesign/cli@0.7.17; npm @bilalba/fig-mcp@1.1.5; npm @caveman-ai/cli@5.1.0; npm @colbymchenry/codegraph@1.6.6; npm @fission-ai/openspec@2.2.0; npm agent-desktop@1.3.1; npm agent-device@0.21.44; npm context-mode@2.2.4; npm npm@12.2.3; npm ui-ux-pro-max-cli@2.15.0; uv jcodemunch-mcp v1.108.510; uv mcp-obsidian v0.2.3; uv mcptoon v0.8.41; uv obsidian-wiki v2026.11.9; uv scancode-toolkit v32.5.0; uv semgrep v1.187.0; uv serena-agent v2.1.0; uv specify-cli v1.4.5; brew gh 2.106.0; brew node 26.13.1…
