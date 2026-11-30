@@ -166,6 +166,13 @@
         "chrome-devtools-mcp@1.14.0",
         "--no-usage-statistics"
       ]
+    },
+    "bili": {
+      "transport": "stdio",
+      "command": [
+        "__HOME__/.claude-tools/bin/bili-mcp"
+      ],
+      "args": []
     }
   }
 }

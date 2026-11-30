@@ -4,7 +4,7 @@ One source of truth: the base install (`install.sh` / `install.ps1`) still owns 
 
 | Piece | How it stays single-source |
 |---|---|
-| MCP tools (21 servers / compressed gateway) | `~/.cursor/mcp.json` → `mcptoon serve` (same gateway Claude uses). Upstream list lives in `~/.mcptoon/config.json` from the base install. |
+| MCP tools (compressed gateway, includes bili) | `~/.cursor/mcp.json` → `mcptoon serve` (same gateway Claude uses; billion-context tools via mcptoon). Upstream list lives in `~/.mcptoon/config.json` from the base install. |
 | Skills | None copied. Cursor natively discovers `~/.claude/skills` (base install) and project `.cursor/skills` / `.agents/skills`. |
 | Claude plugins with a Cursor surface | Already in the Claude plugin cache from the base install (`.cursor-plugin` / `hooks-cursor.json`). |
 | GSD Cursor hooks | `npx @opengsd/gsd-core --cursor --global` (owned by GSD). `cursor/render.py` also registers the staged `gsd-cursor-*.js` scripts into `~/.cursor/hooks.json` if present, without removing other user hooks (e.g. Orca). |

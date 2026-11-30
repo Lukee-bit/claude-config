@@ -8,6 +8,7 @@
     "@fission-ai/openspec",
     "agent-desktop",
     "agent-device",
+    "billion-context",
     "context-mode",
     "npm",
     "ui-ux-pro-max-cli"
@@ -15,7 +16,8 @@
   "npm_windows_overrides": [
     "context-mode",
     "@caveman-ai/cli",
-    "@fission-ai/openspec"
+    "@fission-ai/openspec",
+    "billion-context"
   ],
   "uv": [
     "jcodemunch-mcp",

@@ -6,3 +6,6 @@ _(one line per memory file: `- [Title](file.md) - hook`)_
 - [Guarded steps go in a user-run script](guard-pack-blocks-config-edits.md) - guard-pack blocks Bash edits to settings.json, ~/.claude.json, claude plugin/mcp CLI, and any command text containing .env
 - [Folded skills list](folded-skills-list.md) - tools/folded-skills.txt names the user skills that are name-only natively and resolved through the mcptoon catalog
 - [Stack tools auto-update](stack-tools-auto-update.md) - pins and skills refresh from tools/stack-sources.json via bin/update-stack-tools and the daily workflow
+
+- [Billion-context is repo-wide via mcptoon](billion-context-mcptoon.md) - bili MCP folded into mcptoon for Claude/Cursor/OpenCode; Claude nests through caveman
+

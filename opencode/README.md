@@ -44,7 +44,7 @@ Opt out of the session-start bootstraps with `CLAUDE_CONFIG_OC_BOOTSTRAP=0`.
 
 - **`timeout` must be a scalar.** Installed OpenCode 2.x rejects the timeout *object* (`{startup,catalog,execution}`) documented on the current website: the server silently vanishes from `mcp list` with a `configuration normalization diagnostic ... kind=invalid` log line. `render.py` writes `"timeout": 60000` (mcptoon's `tools/list` loads all 21 upstream manifests on first call — ~30s cold on Windows vs the default ~5s request timeout; warm answers are instant). Re-check the object shape on OpenCode upgrades.
 - **`spec-init` records `--integration opencode` / `openspec init --tools opencode`**, which switches `.specify/integration.json` away from `claude` on machines that ran the Claude-side `spec-init`.
-- caveman routing is per-agent (`127.0.0.1:8787/w/opencode/*`); `caveman setup` owns both the provider routes and its MCP entry.
+- billion-context: `bili plugin install opencode` (native plugin; compression owner). MCP face stays in mcptoon, not `mcp.bili`.`n- caveman routing is per-agent (`127.0.0.1:8787/w/opencode/*`); `caveman setup` owns both the provider routes and its MCP entry.
 
 ## Not ported (claude-only, on purpose)
 

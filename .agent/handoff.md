@@ -2,20 +2,16 @@
 
 <!-- handoff:narrative:begin -->
 ## Where I stopped
-- Stack tools now auto-refresh from upstream: `tools/stack-sources.json`, `bin/update-stack-tools`, and `.github/workflows/update-stack-tools.yml` (daily commit to `main` via `COMET_SYNC_KEY`; `sync-comet` merges into `comet`). Pins and vendored skills were refreshed on branch `Lukee-bit/update-stack-tools-from`.
-- `main` is the shared config; `comet` is main plus personal/Comet-only settings (Comet fallback browser, `"model": "opusplan"` in `claude/settings.json`).
-- Project memory, context and notes stay committed for harness handoff. Excluded on purpose: `.env`, `.obsidian/plugins/`, `.codegraph/`, `.claude/settings.local.json`, `.serena/project.local.yml`, caches and `.agent/.buffer/`.
+- Integrated billion-context (bili) repo-wide: npm pin, mcptoon fold (`bin/bili-mcp`), Claude nest via caveman, OpenCode native plugin, Cursor via mcptoon. Claude defaults: `model: opusplan`, `advisorModel: opus`.
+- Branch `feat/billion-context` ready to ship (PR → main → comet sync).
 
 ## Next steps
-1. Merge the stack-tools PR into `main` (comet follows via sync-comet).
-2. Fresh clone: read this file, then `.agent/memory/MEMORY.md`, then `AGENTS.md`.
-3. `.agent/mcp-servers.json` lists MCP servers; import with `mcptoon import --file .agent/mcp-servers.json --write` and fix paths (`$HOME`).
-4. Rebuild the code index with `codegraph init -y`. Re-create `.env` (`OBSIDIAN_VAULT_PATH`) locally.
-5. After pull: `config-sync apply` (or re-run installer); for Caveman 5.x run `caveman setup` so the proxy matches.
+1. Merge PR; run `config-sync apply --harnesses claude` (or full apply) on this machine and restart Claude Code.
+2. Optionally refresh Cursor/OpenCode the same way so they pick up the new mcptoon `bili` server.
+3. Verify: `mcptoon doctor`; Claude settings show bili-wrapped `ANTHROPIC_BASE_URL`; no direct `mcpServers.bili` in `~/.claude.json`.
 
 ## Open decisions
-- The ruleset requires a status check named `check` that no workflow produces; PRs need an admin bypass merge. Add a `check` job or drop the requirement.
-- `mcptoon select` ranks weakly; the CLAUDE.md role map covers it.
+- Cursor IDE model traffic is not auto-nested through bili (subscription channel); only MCP tools via gateway unless Override Base URL is set by hand.
 <!-- handoff:narrative:end -->
 
 <!-- handoff:auto:begin -->

@@ -364,7 +364,8 @@
     "candor@candor": false,
     "guard-pack@claude-code-hooks": true,
     "github@synced": false,
-    "gitkraken@synced": false
+    "gitkraken@synced": false,
+    "billion-context@billion-context": true
   },
   "extraKnownMarketplaces": {
     "context-mode": {
@@ -408,6 +409,12 @@
         "source": "github",
         "repo": "karanb192/claude-code-hooks"
       }
+    },
+    "billion-context": {
+      "source": {
+        "source": "github",
+        "repo": "ranxianglei/billion-context"
+      }
     }
   },
   "modelSettings": {
@@ -419,5 +426,7 @@
     }
   },
   "autoCompactWindow": 400000,
-  "theme": "dark"
+  "theme": "dark",
+  "model": "opusplan",
+  "advisorModel": "opus"
 }
