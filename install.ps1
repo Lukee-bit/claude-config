@@ -249,9 +249,34 @@ if ((Get-Command caveman -ErrorAction SilentlyContinue) -and -not $DryRun -and $
 elseif ($DryRun) { Write-Host "  would: caveman setup --yes --agents $($cmAgents -join ',') and register the proxy on the route Caveman records" }
 else { Write-Host '  @caveman-ai/cli is missing: re-run the installer once its npm install has succeeded' }
 
+# Billion-context (all harnesses share the mcptoon MCP face). Claude native nests
+# through caveman via BILI_CLAUDE_UPSTREAM; OpenCode gets the native plugin.
+# Direct user-scope bili MCP is stripped so schemas stay behind mcptoon.
+Say 'Billion-context (bili) — Claude nest via caveman; OpenCode native plugin; MCP via mcptoon'
+if ($DryRun) {
+  Write-Host '  would: bili plugin install claude/opencode (per harness) and strip direct bili MCP from ~/.claude.json'
+} elseif (Get-Command bili -ErrorAction SilentlyContinue) {
+  if (-not $SkipClaudeConfig) {
+    $upstream = $null
+    if (Test-Path "$HOME/.claude/settings.json") {
+      $upstream = (Get-Content "$HOME/.claude/settings.json" -Raw | ConvertFrom-Json).env.ANTHROPIC_BASE_URL
+    }
+    if ($upstream -and ($upstream -notmatch '/bili/')) { $env:BILI_CLAUDE_UPSTREAM = $upstream }
+    Run { bili plugin install claude } 'bili plugin install claude (upstream=caveman)'
+    Remove-Item Env:BILI_CLAUDE_UPSTREAM -ErrorAction SilentlyContinue
+  }
+  if ($Harnesses -match 'opencode') {
+    Run { bili plugin install opencode } 'bili plugin install opencode'
+  }
+  Run { python "$PSScriptRoot\bin\strip-direct-bili-mcp" } 'strip direct bili MCP (mcptoon owns the face)'
+} else {
+  Write-Host '  billion-context missing: re-run once its npm install has succeeded'
+}
+
 if (-not $DryRun) {
   New-Item -ItemType Directory -Force "$HOME/.claude-tools" | Out-Null
   (Get-Location).Path -replace '\\', '/' | Set-Content "$HOME/.claude-tools/config-repo" -Encoding ascii
   (git rev-parse HEAD 2>$null) | Set-Content "$HOME/.claude-tools/.config-rev" -Encoding ascii
 }
 Say 'Done. Remaining by hand: figcraft app, open Obsidian once per vault, restart Claude Code, run `mcptoon doctor`. See windows/README.md.'
+

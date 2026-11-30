@@ -10,7 +10,7 @@ It started on 2026-11-01 as a portable snapshot of one Claude Code setup: the ho
 
 - **One double-click.** `Install.cmd` (Windows) or `Install.command` (macOS) detects your OS and which harnesses are on the machine, installs what is missing, configures the ones you pick (default: all) and ends with a PASS/FAIL report and a log. Re-running is safe: nothing is duplicated and replaced files are kept as `*.bak-YYYYMMDD`.
 - **Three harnesses, one source.** `claude/`, `mcptoon/`, `skills/`, `bin/` and `tools/` define every tool, hook, server and skill once. `windows/render.py`, `cursor/render.py` and `opencode/render.py` turn them into each harness's own config. Remove a tool from the source and it is gone everywhere.
-- **Cheaper every turn.** RTK shrinks command output, the Caveman proxy and style shrink requests and replies, context-mode keeps raw data out of the conversation, and the mcptoon gateway puts 18 MCP servers (280 tools) behind a handful of gateway tools. Skills load on demand from a catalog instead of being described every session.
+- **Cheaper every turn.** RTK shrinks command output, the Caveman proxy and style shrink requests and replies, billion-context (bili) compresses long-session context, context-mode keeps raw data out of the conversation, and the mcptoon gateway puts 19 MCP servers behind a handful of gateway tools. Skills load on demand from a catalog instead of being described every session.
 - **Agents that remember.** `.agent/handoff.md`, `.agent/memory/` and the obsidian-wiki hooks record where work stopped and which rules bind the project. Any harness can pick it up, and every project becomes an Obsidian vault.
 - **One owner per job.** Each task (searching code, finding callers, reading docs, browsing, memory) has exactly one designated tool, so tools do not fight. The table is below.
 - **Guarded by default.** The guard-pack hooks block piped remote scripts, `--no-verify`, secret reads and force pushes. Semgrep runs locally with no account. Browsing goes through Lightpanda first. `export.py` scans for secrets before anything is committed.
@@ -55,7 +55,8 @@ The base installer (`install.ps1` / `install.sh`) owns the shared stack; the Cur
 | Shrink bash output | RTK | `rtk hook claude` rewrites noisy command output |
 | Shrink requests and replies | Caveman (plugin, CLI, local proxy on `127.0.0.1:8788`, caveman-blocks) | compresses input and output, terse style |
 | Keep raw data out of context | context-mode (plugin) | sandboxed execution plus search index |
-| Hide tool schemas | mcptoon | one gateway in front of 18 MCP servers (280 tools behind a handful of gateway tools) |
+| Long-session context compression | billion-context (bili) | Claude nests through caveman; OpenCode native plugin; Cursor gets tools via mcptoon |
+| Hide tool schemas | mcptoon | one gateway in front of 19 MCP servers (bili folded in; schemas stay compressed) |
 | Project memory and handoff | agent-handoff ([Luke's skills](https://github.com/Lukee-bit/lukes-skills)) | writes `.agent/` and a managed block in `AGENTS.md` on session start, logs edits, writes a summary at session end |
 | Obsidian vault in every project | vault-bootstrap ([Luke's skills](https://github.com/Lukee-bit/lukes-skills)), Obsidian plugin, obsidian-wiki, mcp-obsidian | creates `.obsidian/`, `Home.md`, registers the vault |
 | Code lookup | jCodeMunch (symbols), lumen (semantic search), codegraph (graph), fallow (static analysis) | all via mcptoon |
@@ -118,7 +119,7 @@ git clone <this repo> claude-config && cd claude-config
 ```
 
 Kwipu, lumen, Caveman and the launchd services are set up by the installer itself. Only the apps remain by hand:
-1. (done by the installer) `caveman setup`, then load the proxy: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.caveman.proxy.plist`. `settings.json` points `ANTHROPIC_BASE_URL` at `127.0.0.1:8788`; if the proxy is not running, Claude Code cannot reach the API. Remove that env var to bypass it.
+1. (done by the installer) `caveman setup`, then load the proxy: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.caveman.proxy.plist`. Claude Code nests billion-context in front of caveman (`ANTHROPIC_BASE_URL` → bili → caveman → API). If the caveman proxy is not running, Claude Code cannot reach the API. Bypass: clear the bili-managed URL (or run without the native bili posture) and unset the caveman route.
 2. **Kwipu:** `git clone https://github.com/benmaster82/Kwipu ~/.claude-tools/Kwipu`, create its `.venv` and install its requirements.
 3. **lumen:** install the `lumen` binary (version 0.0.42) from https://github.com/ory/lumen and put it on your PATH (`~/.local/bin/lumen`).
 4. **figcraft:** install the FigCraft desktop app from https://github.com/storytold/figcraft/releases (macOS `.dmg`, drag to `/Applications`); the MCP server expects its CLI at `~/.artcraft/bin/figcraft-cli`.
@@ -170,6 +171,7 @@ Upstream repo for every tool in the stack. `install.sh` installs the Homebrew pa
 | RTK | https://github.com/rtk-ai/rtk |
 | Caveman (plugin, CLI, proxy) | https://github.com/JuliusBrussee/caveman |
 | context-mode | https://github.com/mksglu/context-mode |
+| billion-context (bili) | https://github.com/ranxianglei/billion-context |
 | mcptoon | https://github.com/activeing123/mcptoon |
 | agent-handoff, vault-bootstrap, `/ask`, `/modularize` | https://github.com/Lukee-bit/lukes-skills (Luke's skills, original work; each also installs alone, and the OpenCode hooks bridge there is not used here yet) |
 | spec-bootstrap, index-bootstrap | this repo (`bin/`) |

@@ -261,6 +261,31 @@ PY
   fi
 else echo "  @caveman-ai/cli is missing: re-run the installer once its npm install has succeeded"; fi
 
+say "Billion-context (bili) — Claude nest via caveman; OpenCode native plugin; MCP via mcptoon"
+if [ $DRY -eq 1 ]; then
+  echo "  would: bili plugin install claude/opencode (per harness) and strip direct bili MCP from ~/.claude.json"
+elif command -v bili >/dev/null; then
+  if [ $WITH_CLAUDE -eq 1 ]; then
+    UPSTREAM=$(python3 - <<'PY'
+import json, os
+p = os.path.expanduser("~/.claude/settings.json")
+if os.path.exists(p):
+    u = (json.load(open(p)).get("env") or {}).get("ANTHROPIC_BASE_URL") or ""
+    print(u)
+PY
+)
+    if [ -n "$UPSTREAM" ] && [[ "$UPSTREAM" != *"/bili/"* ]]; then
+      export BILI_CLAUDE_UPSTREAM="$UPSTREAM"
+    fi
+    run bili plugin install claude || true
+    unset BILI_CLAUDE_UPSTREAM
+  fi
+  case ",$HARNESSES," in *,opencode,*) run bili plugin install opencode || true;; esac
+  run python3 ./bin/strip-direct-bili-mcp || true
+else
+  echo "  billion-context missing: re-run once its npm install has succeeded"
+fi
+
 mkdir -p "$HOME/.claude-tools"
 if [ $DRY -eq 0 ]; then pwd > "$HOME/.claude-tools/config-repo"; git rev-parse HEAD > "$HOME/.claude-tools/.config-rev" 2>/dev/null || true; fi
 

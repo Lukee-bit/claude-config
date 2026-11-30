@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-30 Billion-context (all harnesses) + Claude opusplan/advisor
+- Added [billion-context](https://github.com/ranxianglei/billion-context) (`bili` @0.1.218) to `tools/npm-global.txt` / `tools/stack-sources.json`.
+- MCP face folded into mcptoon (`bili` via `bin/bili-mcp`); installers strip any direct `~/.claude.json` entry so schemas stay behind the gateway. Shared by Claude Code, Cursor, and OpenCode.
+- Claude Code: marketplace plugin enabled; installer runs `BILI_CLAUDE_UPSTREAM=<caveman> bili plugin install claude` so traffic is Claude → bili → caveman → API. Default model `opusplan`, `advisorModel: opus`.
+- OpenCode: `bili plugin install opencode` from base and `install-opencode.*` (native plugin owns compression; no direct mcp.bili).
+- Cursor: bili tools reachable through mcptoon (same gateway). Optional Override Base URL nesting is documented in upstream bili docs, not forced here.
+- Action: re-run the installer (`config-sync apply` or `Install.cmd` / `Install.command`), then restart each harness. For Claude Code specifically: `config-sync apply --harnesses claude`.
+
 Newest first. `config-sync` shows these lines to Claude when the repo moves ahead of what is installed; `/config-update` applies them.
 Each entry says what changed and whether anything needs doing beyond the re-run installer (`config-sync apply` does the re-run).
 

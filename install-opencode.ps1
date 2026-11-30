@@ -50,6 +50,12 @@ if (-not $NoTools) {
   Run { rtk init --global --opencode } 'rtk init --global --opencode'
   Say 'Caveman (OpenCode provider routes + MCP entry)'
   Run { caveman setup --yes --agents opencode } 'caveman setup --yes --agents opencode'
+  Say 'Billion-context (OpenCode native plugin; MCP face stays in mcptoon)'
+  if (Get-Command bili -ErrorAction SilentlyContinue) {
+    Run { bili plugin install opencode } 'bili plugin install opencode'
+  } else {
+    Write-Host '  billion-context missing: re-run base install.ps1 so npm globals include it'
+  }
 }
 
 # OpenCode's background service caches config; without a reload `opencode mcp list` stays empty.
