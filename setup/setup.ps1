@@ -3,9 +3,10 @@
 # Double-click Install.cmd (it launches this). Agents and scripts can skip every prompt:
 #   pwsh ./setup/setup.ps1 -All -Yes           every harness already installed, no questions
 #   pwsh ./setup/setup.ps1 -Only claude,cursor,opencode -Yes   exactly these; installs any that is missing
+#   pwsh ./setup/setup.ps1 -Update -Yes        pull latest + refresh tools and previously chosen harnesses
 #   pwsh ./setup/setup.ps1 -DryRun             print what would happen, change nothing
 #   -NoTools                                   config only (skip winget/uv/npm/ollama package installs)
-param([switch]$All, [switch]$Yes, [string]$Only = '', [switch]$DryRun, [switch]$NoTools)
+param([switch]$All, [switch]$Yes, [switch]$Update, [string]$Only = '', [switch]$DryRun, [switch]$NoTools)
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot -Parent
 Set-Location $Root
@@ -29,6 +30,7 @@ Write-Host @"
   Log: $Log
 "@
 if ($DryRun) { Write-Host '  DRY RUN: nothing will be changed.' -ForegroundColor Yellow }
+if ($Update) { Write-Host '  UPDATE: pull latest config and refresh tools + harnesses.' -ForegroundColor Green; $Yes = $true }
 Sync-Path
 
 # ---- 1. prerequisites --------------------------------------------------------------------------------------
@@ -65,7 +67,18 @@ if (-not (Test-Path .git)) {
       Note "git checkout of '$Branch' created"
     } catch { Write-Host "  note: could not create a git checkout ($_). Install works; updates need a git clone." -ForegroundColor Yellow }
   }
-} else { Note "git checkout present ($(git rev-parse --abbrev-ref HEAD 2>$null))" }
+} else {
+  Note "git checkout present ($(git rev-parse --abbrev-ref HEAD 2>$null))"
+  if (-not $DryRun -and (git rev-parse --abbrev-ref '@{u}' 2>$null)) {
+    if ($Update -or (Test-Path "$HOME/.claude-tools/config-repo")) {
+      Note 'pulling latest ...'
+      git fetch -q origin 2>$null
+      git pull --ff-only -q 2>$null
+      if ($LASTEXITCODE) { throw "git pull --ff-only failed (local changes?). Commit, stash, or discard them, then re-run." }
+      Note "now at $(git rev-parse --short HEAD)"
+    }
+  }
+}
 
 # ---- 3. detect harnesses ----------------------------------------------------------------------------------
 Say 'Detecting harnesses'
@@ -83,6 +96,12 @@ $missing = @($names.Keys | Where-Object { -not $present[$_] }); $found = @($name
 # ---- 4. choose ---------------------------------------------------------------------------------------------
 $chosen = @()
 if ($Only) { $chosen = @($Only -split '[,\s]+' | Where-Object { $_ }); foreach ($c in $chosen) { if (-not $names.Contains($c)) { throw "unknown harness '$c' (use: $($names.Keys -join ', '))" } } }
+elseif ($Update -and (Test-Path "$HOME/.claude-tools/harnesses")) {
+  $recorded = @((Get-Content "$HOME/.claude-tools/harnesses" -Raw).Trim() -split '[,\s]+' | Where-Object { $_ })
+  $chosen = $recorded
+  if (-not $chosen) { $chosen = $found }
+  Note "updating harnesses: $(($chosen | ForEach-Object { $names[$_] }) -join ', ')"
+}
 elseif ($All -or $Yes) { $chosen = $found }
 else {
   $opts = @()
@@ -164,11 +183,18 @@ Row 'Services: Lightpanda browser (port 9222)' ([bool](Test-NetConnection 127.0.
 $rows | Format-Table -AutoSize | Out-String | Write-Host
 $bad = @($rows | Where-Object Result -eq 'FAIL')
 
+# Remember which harnesses this machine configured so config-sync apply / -Update can refresh them.
+if (-not $DryRun) {
+  New-Item -ItemType Directory -Force $LogDir | Out-Null
+  ($chosen -join ',') | Set-Content "$LogDir/harnesses" -Encoding ascii
+  (Get-Location).Path -replace '\', '/' | Set-Content "$LogDir/config-repo" -Encoding ascii
+  (git rev-parse HEAD 2>$null) | Set-Content "$LogDir/.config-rev" -Encoding ascii
+}
 Say 'Almost done'
 Write-Host @"
   Restart: $(($chosen | ForEach-Object { $names[$_] }) -join ', ')  (fully quit and reopen).
   Sign in once in each harness. Open Obsidian once if you use the vault features.
-  Update later with:  ~/.claude-tools/bin/config-sync status
+  Update later: double-click Update.cmd, or  ~/.claude-tools/bin/config-sync apply
   Full log: $Log
 "@
 try { Stop-Transcript | Out-Null } catch { }
