@@ -3,6 +3,11 @@
 Newest first. `config-sync` shows these lines to Claude when the repo moves ahead of what is installed; `/config-update` applies them.
 Each entry says what changed and whether anything needs doing beyond the re-run installer (`config-sync apply` does the re-run).
 
+## 2026-11-30 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @astryxdesign/cli@0.7.17; npm @bilalba/fig-mcp@1.1.5; npm @caveman-ai/cli@5.1.0; npm @colbymchenry/codegraph@1.6.6; npm @fission-ai/openspec@2.2.0; npm agent-desktop@1.3.1; npm agent-device@0.21.44; npm context-mode@2.2.4; npm npm@12.2.3; npm ui-ux-pro-max-cli@2.15.0; uv jcodemunch-mcp v1.108.510; uv mcp-obsidian v0.2.3; uv mcptoon v0.8.41; uv obsidian-wiki v2026.11.9; uv scancode-toolkit v32.5.0; uv semgrep v1.187.0; uv serena-agent v2.1.0; uv specify-cli v1.4.5; brew gh 2.106.0; brew node 26.13.1…
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
 ## 2026-11-30 Stack tools track upstream automatically
 - Added `tools/stack-sources.json` (upstream map for every pin and vendored skill) and `bin/update-stack-tools` (refreshes npm/uv/brew/git/npx pins, binary release tags, and `skills/` from each source repo). `.github/workflows/update-stack-tools.yml` runs daily and on changes to that map, commits to `main` with the ruleset-bypass deploy key; `sync-comet` then merges into `comet`.
 - Installers now install uv tools at the versions pinned in `tools/uv-tools.txt` (`name==ver`), matching how npm globals are pinned.
