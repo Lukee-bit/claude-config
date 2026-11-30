@@ -16,7 +16,7 @@ set -u
 . "$(dirname "$0")/_platform.sh"
 CT="$HOME/.claude-tools"
 REPO="$(cat "$CT/config-repo" 2>/dev/null | tr -d '\r')"
-[ -n "$REPO" ] && [ -d "$REPO/.git" ] || { [ "${1:-check}" = check ] && exit 0; echo "config-sync: repo path not recorded; run Install.cmd / Install.command once from your clone"; exit 1; }
+[ -n "$REPO" ] && [ -e "$REPO/.git" ] || { [ "${1:-check}" = check ] && exit 0; echo "config-sync: repo path not recorded; run Install.cmd / Install.command once from your clone"; exit 1; }
 applied="$(cat "$CT/.config-rev" 2>/dev/null | tr -d '\r')"
 latest() { git -C "$REPO" rev-parse '@{u}' 2>/dev/null; }
 pending() {
