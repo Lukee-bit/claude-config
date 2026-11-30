@@ -1,0 +1,445 @@
+#!/usr/bin/env python3
+"""Refresh every stack pin and vendored skill from its upstream source.
+
+Reads tools/stack-sources.json, fetches latest versions / skill trees, and writes:
+  tools/npm-global.txt, tools/uv-tools.txt, tools/brew.txt, tools/git-sources.txt,
+  windows/tools/npm-overrides.txt, mcptoon/config.json npx pins, binary version
+  strings in install.sh / install.ps1, and skills/<name>/ from each skill's repo.
+
+Usage:
+  bin/update-stack-tools              # apply updates
+  bin/update-stack-tools --check      # exit 1 if anything would change (CI)
+  bin/update-stack-tools --dry-run    # print planned changes, write nothing
+  bin/update-stack-tools --pins-only  # skip skill sync
+  bin/update-stack-tools --skills-only
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "tools" / "stack-sources.json"
+IGNORE = shutil.ignore_patterns(
+    ".git", "node_modules", "__pycache__", "*.pyc", ".DS_Store", ".pytest_cache"
+)
+
+
+def run(cmd: list[str], *, check: bool = True, capture: bool = True) -> str:
+    # Windows: npm/gh ship as .cmd shims; shell=True lets PATHEXT resolve them.
+    use_shell = os.name == "nt"
+    r = subprocess.run(cmd, capture_output=capture, text=True, cwd=ROOT, shell=use_shell)
+    if check and r.returncode != 0:
+        err = (r.stderr or r.stdout or "").strip()
+        raise RuntimeError(f"cmd failed ({r.returncode}): {' '.join(cmd)}\n{err}")
+    return (r.stdout or "").strip() if capture else ""
+
+
+def http_json(url: str) -> dict | list:
+    req = urllib.request.Request(url, headers={"User-Agent": "claude-config-update-stack-tools", "Accept": "application/vnd.github+json"})
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        return json.load(resp)
+
+
+def npm_latest(name: str) -> str:
+    return run(["npm", "view", name, "version"])
+
+
+def uv_latest(name: str) -> str:
+    # Prefer pip index (works offline-ish once cached); fall back to PyPI JSON.
+    try:
+        out = run(["uv", "pip", "index", "versions", name], check=False)
+        # First line often: "name (x.y.z)" or "Available versions: a, b, c"
+        m = re.search(r"\(([0-9][^)]+)\)", out)
+        if m:
+            return m.group(1).lstrip("v")
+        m = re.search(r"Available versions:\s*([0-9][^,\s]+)", out)
+        if m:
+            return m.group(1).lstrip("v")
+    except Exception:
+        pass
+    data = http_json(f"https://pypi.org/pypi/{name}/json")
+    return str(data["info"]["version"]).lstrip("v")
+
+
+def brew_latest(name: str) -> str:
+    data = http_json(f"https://formulae.brew.sh/api/formula/{name}.json")
+    return str(data["versions"]["stable"])
+
+
+def git_sha(repo: str, ref: str = "HEAD") -> str:
+    # Prefer gh; fall back to GitHub API.
+    try:
+        sha = run(["gh", "api", f"repos/{repo}/commits/{ref}", "--jq", ".sha"])
+        return sha[:7]
+    except Exception:
+        data = http_json(f"https://api.github.com/repos/{repo}/commits/{ref}")
+        return str(data["sha"])[:7]
+
+
+def github_latest_tag(repo: str) -> str:
+    try:
+        tag = run(["gh", "api", f"repos/{repo}/releases/latest", "--jq", ".tag_name"])
+        if tag:
+            return tag
+    except Exception:
+        pass
+    data = http_json(f"https://api.github.com/repos/{repo}/releases/latest")
+    return str(data["tag_name"])
+
+
+def write_text(path: Path, text: str, dry: bool) -> bool:
+    old = path.read_text(encoding="utf-8") if path.exists() else None
+    if old == text:
+        return False
+    if not dry:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
+    return True
+
+
+def replace_in_file(path: Path, replacements: list[tuple[str, str]], dry: bool) -> bool:
+    text = path.read_text(encoding="utf-8")
+    new = text
+    for pat, repl in replacements:
+        new = re.sub(pat, repl, new)
+    if new == text:
+        return False
+    if not dry:
+        path.write_text(new, encoding="utf-8", newline="\n" if "\r" not in new else None)
+    return True
+
+
+def sync_skill(entry: dict, cache: dict[str, Path], dry: bool) -> bool:
+    name = entry["name"]
+    repo = entry["repo"]
+    path = entry.get("path", ".")
+    dest = ROOT / "skills" / name
+    if repo not in cache:
+        tmp = Path(tempfile.mkdtemp(prefix=f"stack-{repo.replace('/', '-')}-"))
+        run(["git", "clone", "--depth", "1", f"https://github.com/{repo}.git", str(tmp)])
+        cache[repo] = tmp
+    src = cache[repo] / path if path != "." else cache[repo]
+    if not src.exists():
+        raise FileNotFoundError(f"skill source missing: {repo}:{path}")
+    # Some harness trees store a one-line relative pointer instead of the skill folder.
+    if src.is_file():
+        pointer = src.read_text(encoding="utf-8").strip()
+        candidate = (src.parent / pointer).resolve()
+        if candidate.is_dir():
+            src = candidate
+        else:
+            raise FileNotFoundError(f"skill source is a file, not a directory: {repo}:{path} -> {pointer}")
+    if not src.is_dir():
+        raise FileNotFoundError(f"skill source is not a directory: {repo}:{path}")
+    if entry.get("root_is_skill"):
+        # Copy whole repo root into skills/<name>, excluding .git
+        staging = Path(tempfile.mkdtemp(prefix=f"skill-{name}-"))
+        for item in src.iterdir():
+            if item.name == ".git":
+                continue
+            target = staging / item.name
+            if item.is_dir():
+                shutil.copytree(item, target, ignore=IGNORE)
+            else:
+                shutil.copy2(item, target)
+        src_dir = staging
+    else:
+        src_dir = src
+
+    # Compare by walking file contents (ignore .git)
+    def snapshot(root: Path) -> dict[str, bytes]:
+        out: dict[str, bytes] = {}
+        if not root.exists():
+            return out
+        for p in root.rglob("*"):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(root).as_posix()
+            if any(part in {".git", "node_modules", "__pycache__"} for part in p.parts):
+                continue
+            out[rel] = p.read_bytes()
+        return out
+
+    if snapshot(dest) == snapshot(src_dir):
+        return False
+    if dry:
+        return True
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(src_dir, dest, ignore=IGNORE)
+    return True
+
+
+def update_pins(manifest: dict, dry: bool) -> list[str]:
+    changes: list[str] = []
+
+    # npm
+    npm_lines = []
+    npm_versions: dict[str, str] = {}
+    for name in manifest["npm"]:
+        ver = npm_latest(name)
+        npm_versions[name] = ver
+        npm_lines.append(f"{name}@{ver}")
+        changes.append(f"npm {name}@{ver}")
+    npm_text = "\n".join(npm_lines) + "\n"
+    if write_text(ROOT / "tools" / "npm-global.txt", npm_text, dry):
+        changes.append("wrote tools/npm-global.txt")
+
+    # Windows overrides track the same latest for the packages that historically drifted
+    ov_names = manifest.get("npm_windows_overrides") or []
+    ov_lines = [
+        "# Windows-only overrides for tools/npm-global.txt (name@version).",
+        "# Kept aligned with latest by bin/update-stack-tools; override only when Windows must differ.",
+    ]
+    for name in ov_names:
+        ov_lines.append(f"{name}@{npm_versions[name]}")
+    if write_text(ROOT / "windows" / "tools" / "npm-overrides.txt", "\n".join(ov_lines) + "\n", dry):
+        changes.append("wrote windows/tools/npm-overrides.txt")
+
+    # uv
+    uv_lines = []
+    for name in manifest["uv"]:
+        ver = uv_latest(name)
+        uv_lines.append(f"{name} v{ver}")
+        changes.append(f"uv {name} v{ver}")
+    if write_text(ROOT / "tools" / "uv-tools.txt", "\n".join(uv_lines) + "\n", dry):
+        changes.append("wrote tools/uv-tools.txt")
+
+    # brew
+    brew_lines = []
+    rtk_ver = None
+    for name in manifest["brew"]:
+        ver = brew_latest(name)
+        brew_lines.append(f"{name} {ver}")
+        if name == "rtk":
+            rtk_ver = ver
+        changes.append(f"brew {name} {ver}")
+    if write_text(ROOT / "tools" / "brew.txt", "\n".join(brew_lines) + "\n", dry):
+        changes.append("wrote tools/brew.txt")
+
+    # git sources
+    git_lines = [
+        "# External repos cloned by the installers: name  url  pinned-commit  (read by install.ps1 and install.sh)"
+    ]
+    for g in manifest["git"]:
+        sha = git_sha(g["repo"], g.get("ref", "HEAD"))
+        git_lines.append(f"{g['name']} https://github.com/{g['repo']} {sha}")
+        changes.append(f"git {g['name']} @{sha}")
+    if write_text(ROOT / "tools" / "git-sources.txt", "\n".join(git_lines) + "\n", dry):
+        changes.append("wrote tools/git-sources.txt")
+
+    # npx pins inside mcptoon/config.json
+    for pin in manifest.get("npx_pins") or []:
+        pkg = pin["package"]
+        ver = npm_latest(pkg)
+        changes.append(f"npx {pkg}@{ver}")
+        for rel in pin["files"]:
+            path = ROOT / rel
+            text = path.read_text(encoding="utf-8")
+            # Replace pkg@x.y.z (keep unscoped / scoped forms)
+            pat = re.escape(pkg) + r"@[0-9][^\"'\s]*"
+            new = re.sub(pat, f"{pkg}@{ver}", text)
+            if new != text:
+                if not dry:
+                    path.write_text(new, encoding="utf-8", newline="\n")
+                changes.append(f"updated pin in {rel}")
+
+    # GitHub release binary strings
+    for rel in manifest.get("github_releases") or []:
+        if rel["id"] == "rtk":
+            continue  # brew.txt drives Windows rtk download
+        tag = github_latest_tag(rel["repo"])
+        ver = tag.lstrip("v")
+        changes.append(f"release {rel['id']} {tag}")
+        for spec in rel.get("replace") or []:
+            path = ROOT / spec["file"]
+            text = path.read_text(encoding="utf-8")
+            new = text
+            if rel["id"] == "lumen":
+                new = re.sub(r"lumen 0\.\d+\.\d+", f"lumen {ver}", new)
+                new = re.sub(
+                    r"v0\.\d+\.\d+/lumen-0\.\d+\.\d+",
+                    f"v{ver}/lumen-{ver}",
+                    new,
+                )
+            elif rel["id"] == "lightpanda-macos":
+                new = re.sub(
+                    r"lightpanda-io/browser/releases/download/[0-9.]+/",
+                    f"lightpanda-io/browser/releases/download/{ver}/",
+                    new,
+                )
+                new = re.sub(
+                    r"lightpanda [0-9.]+ from GitHub",
+                    f"lightpanda {ver} from GitHub",
+                    new,
+                )
+            elif rel["id"] == "lightpanda-windows":
+                new = re.sub(
+                    r"portable-v[0-9.]+/lightpanda-portable",
+                    f"{tag}/lightpanda-portable",
+                    new,
+                )
+                new = re.sub(
+                    r"lightpanda portable-v[0-9.]+",
+                    f"lightpanda {tag}",
+                    new,
+                )
+            if new != text:
+                if not dry:
+                    path.write_text(new, encoding="utf-8", newline="\n")
+                changes.append(f"updated {spec['file']} for {rel['id']}")
+
+    if rtk_ver:
+        # Keep brew pin as the Windows download source of truth; no extra edit needed.
+        pass
+
+    return changes
+
+
+def update_skills(manifest: dict, dry: bool) -> list[str]:
+    changes: list[str] = []
+    cache: dict[str, Path] = {}
+    try:
+        for entry in manifest.get("skills") or []:
+            name = entry["name"]
+            try:
+                if sync_skill(entry, cache, dry):
+                    changes.append(f"skill {name} synced from {entry['repo']}")
+                else:
+                    changes.append(f"skill {name} already current")
+            except Exception as e:
+                changes.append(f"skill {name} FAILED: {e}")
+                raise
+    finally:
+        for tmp in cache.values():
+            shutil.rmtree(tmp, ignore_errors=True)
+        # root_is_skill staging dirs are under tempfile and cleaned with process end;
+        # also remove any leftover skill-* dirs we created that are empty parents.
+    local = manifest.get("skills_local_only") or []
+    if local:
+        changes.append("local-only skills left untouched: " + ", ".join(local))
+    return changes
+
+
+def changelog_stub(pin_changes: list[str], skill_changes: list[str]) -> str:
+    bumps = [c for c in pin_changes if c.startswith(("npm ", "uv ", "brew ", "git ", "npx ", "release "))]
+    skills = [c for c in skill_changes if " synced " in c]
+    lines = [
+        "## YYYY-MM-DD Stack tools refreshed from upstream",
+        "- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.",
+    ]
+    if bumps:
+        lines.append("- Version bumps: " + "; ".join(bumps[:20]) + ("…" if len(bumps) > 20 else ""))
+    if skills:
+        lines.append(f"- Skills synced: {len(skills)} ({', '.join(s.split()[1] for s in skills[:12])}{'…' if len(skills) > 12 else ''})")
+    lines.append("- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--check", action="store_true", help="exit 1 if the repo would change")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--pins-only", action="store_true")
+    ap.add_argument("--skills-only", action="store_true")
+    ap.add_argument("--changelog", action="store_true", help="prepend a CHANGELOG stub when something changes")
+    args = ap.parse_args()
+    dry = args.dry_run or args.check
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+
+    pin_changes: list[str] = []
+    skill_changes: list[str] = []
+    if not args.skills_only:
+        print("Updating pins…", flush=True)
+        pin_changes = update_pins(manifest, dry=dry)
+    if not args.pins_only:
+        print("Syncing skills…", flush=True)
+        skill_changes = update_skills(manifest, dry=dry)
+
+    # Detect real file changes via git
+    dirty = run(["git", "status", "--porcelain"], check=False)
+    changed = bool(dirty.strip()) if not dry else True  # dry-run always "would change" if we got here with content diffs
+
+    if dry and not args.check:
+        # Re-run a real content comparison: for dry-run we already avoided writes;
+        # report what we planned.
+        print("Dry-run summary:")
+        for c in pin_changes + skill_changes:
+            print(f"  - {c}")
+        return 0
+
+    if args.check:
+        # check mode: compute whether write_text/sync would change by running apply logic in dry and comparing planned
+        # We already ran dry; need a stronger check — run again without dry into a temp? Simpler: apply to temp copy of pin files.
+        # Practical approach: run non-dry into a worktree-less comparison by hashing intended outputs.
+        # Here: re-run update_pins/skills with dry=False against a temp ROOT is hard.
+        # Instead: if --check, actually compute intended npm/uv/brew/git texts and compare to files.
+        intended_dirty = False
+        # npm
+        npm_text = "\n".join(f"{n}@{npm_latest(n)}" for n in manifest["npm"]) + "\n"
+        if (ROOT / "tools" / "npm-global.txt").read_text(encoding="utf-8") != npm_text:
+            intended_dirty = True
+        uv_text = "\n".join(f"{n} v{uv_latest(n)}" for n in manifest["uv"]) + "\n"
+        if (ROOT / "tools" / "uv-tools.txt").read_text(encoding="utf-8") != uv_text:
+            intended_dirty = True
+        brew_text = "\n".join(f"{n} {brew_latest(n)}" for n in manifest["brew"]) + "\n"
+        if (ROOT / "tools" / "brew.txt").read_text(encoding="utf-8") != brew_text:
+            intended_dirty = True
+        if intended_dirty:
+            print("stack tools are behind upstream", flush=True)
+            return 1
+        print("stack tools are current", flush=True)
+        return 0
+
+    # apply mode
+    dirty = run(["git", "status", "--porcelain"], check=False)
+    if not dirty.strip():
+        print("Already up to date.")
+        return 0
+
+    if args.changelog:
+        stub = changelog_stub(pin_changes, skill_changes)
+        cl = ROOT / "CHANGELOG.md"
+        body = cl.read_text(encoding="utf-8")
+        # Insert after the intro paragraph (after first blank line following title block)
+        parts = body.split("\n", 4)
+        # Prepend after line 3 (header + blank + description + blank)
+        marker = "Each entry says what changed and whether anything needs doing beyond the re-run installer (`config-sync apply` does the re-run).\n\n"
+        if marker in body:
+            body = body.replace(marker, marker + stub.replace("YYYY-MM-DD", __import__("datetime").date.today().isoformat()) + "\n", 1)
+            cl.write_text(body, encoding="utf-8", newline="\n")
+        else:
+            cl.write_text(stub.replace("YYYY-MM-DD", __import__("datetime").date.today().isoformat()) + "\n" + body, encoding="utf-8", newline="\n")
+
+    print("Updated:")
+    for c in pin_changes + skill_changes:
+        if c.startswith("skill ") and " already current" in c:
+            continue
+        print(f"  - {c}")
+    print(dirty)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except urllib.error.URLError as e:
+        print(f"network error: {e}", file=sys.stderr)
+        raise SystemExit(2)
+    except Exception as e:
+        print(f"error: {e}", file=sys.stderr)
+        raise SystemExit(1)

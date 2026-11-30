@@ -1,64 +1,28 @@
 ---
 name: agent-device
-description: Automates interactions for Apple-platform apps (iOS, tvOS, macOS) and Android devices. Use when navigating apps, taking snapshots/screenshots, tapping, typing, scrolling, or extracting UI info across mobile, TV, and desktop targets.
+description: Automates Apple-platform apps (iOS, tvOS, macOS), Android devices (including Android TV and Fire TV on Fire OS), HarmonyOS devices, and Amazon Vega OS TV apps in Vega Virtual Devices. Use when navigating apps, taking snapshots/screenshots where supported, driving TV remotes, tapping, typing, scrolling, extracting UI info, installing or replacing an app binary, collecting evidence, or planning agent-device CLI commands. Install or reinstall an app binary (Android, Apple, HarmonyOS) and uninstall an app (Android, Apple) with the install, reinstall, and uninstall commands, not adb, hdc, or bm.
 ---
 
 # agent-device
 
-Use this skill as a router with mandatory defaults. Read this file first. For normal device tasks, always load `references/bootstrap-install.md` and `references/exploration.md` before acting. Use bootstrap to confirm or establish deterministic setup. Use exploration for UI inspection, interaction, and verification once the app session is open.
+For a normal app-driving task, start immediately. Do not probe first with `--help`, `--version`, `devices`, `appstate`, `snapshot`, or `screenshot`:
 
-## Default operating rules
+```bash
+agent-device open <app> --foreground
+```
 
-- Start conservative. Prefer read-only inspection before mutating the UI.
-- Use plain `snapshot` when the task is to verify what text or structure is currently visible on screen.
-- Use `snapshot -i` only when you need interactive refs such as `@e3` for a requested action or targeted query.
-- Avoid speculative mutations. You may take the smallest reversible UI action needed to unblock inspection or complete the requested task, such as dismissing a popup, closing an alert, or clearing an unintended surface.
-- Do not browse the web or use external sources unless the user explicitly asks.
-- Re-snapshot after meaningful UI changes instead of reusing stale refs.
-- Prefer `@ref` or selector targeting over raw coordinates.
-- Ensure the correct target is pinned and an app session is open before interacting.
-- Keep the loop short: `open` -> inspect/act -> verify if needed -> `close`.
+That starts the session and returns the initial interactive snapshot with `@refs`.
 
-## Default flow
+Loop: act with `press|click|fill|longpress <target> ... --settle`, `scroll <direction> --settle`, or `back --settle`; continue from the printed diff, verify the named expectation with a read-only command (`wait text "..."`, `is`, or `get`; bare `find` clicks, so check with `find text "..." exists`), then run `agent-device close`, or `agent-device close --shutdown` if your session booted a local simulator or emulator, unless the user asks to keep it running. When a result needs time, wait with `wait stable` or `wait absent <selector>` instead of sleeping and reading again. Pull to refresh is `scroll refresh`. To restart the app, or make it load new JavaScript, run `open <app> --relaunch`; for a JS-only change, `metro reload`. There is no `reload` command.
 
-1. Load [references/bootstrap-install.md](references/bootstrap-install.md) and [references/exploration.md](references/exploration.md) before acting on a normal device task.
-2. Use bootstrap first to confirm or establish the correct target, app install, and open app session.
-3. Once the app session is open and stable, use exploration for inspection, interaction, and verification.
-4. Start with plain `snapshot` if the goal is to read or verify what is visible.
-5. Escalate to `snapshot -i` only if you need refs for interactive exploration or a requested action.
-6. Use `get`, `is`, or `find` before mutating the UI when a read-only command can answer the question.
-7. End by capturing proof if needed, then `close`.
+For exploratory QA, read `agent-device help dogfood`; its platform checks run `agent-device audit`.
 
-## QA modes
+For an accessibility review of a whole app, read `agent-device help accessibility`.
 
-- Open-ended bug hunt with reporting: use [../dogfood/SKILL.md](../dogfood/SKILL.md).
-- Pass/fail QA from acceptance criteria: stay in this skill, start with [references/bootstrap-install.md](references/bootstrap-install.md), then use the QA loop in [references/exploration.md](references/exploration.md).
+Reaching an off-screen target is one command, not a scroll-and-check loop: `scroll down --until <selector>` scrolls until that element is on screen, and `scroll bottom` runs to the end of the content. Repeated bare `scroll down` calls are the slow way to find something.
 
-## Required references
+Copy refs byte-for-byte: `@e12`, `@e12-s4` — keep the `@` and any `-sN`. Prefer current refs, then `id`/`label`/`role` selectors; coordinates are a last resort. If snapshot reports sparse/AX-unavailable, its refs and selectors are invalid: run `agent-device screenshot`, inspect the image, use coordinates, then retry `snapshot -i` after navigating. Otherwise run `snapshot -i` only when the diff lacks the next target. Save a capture to a file you keep: `agent-device screenshot evidence.png` (or pass `--out <path>`).
 
-- For every normal device task, after reading this file, load [references/bootstrap-install.md](references/bootstrap-install.md) first, then [references/exploration.md](references/exploration.md), before acting.
-- Use bootstrap to confirm or establish deterministic setup, especially in sandbox or cloud environments.
-- Use exploration once the app session is open and stable.
-- Load additional references only when their scope is needed.
+Error output includes corrective hints; follow them instead of re-planning. When your host runs commands in a sandbox and allows `agent-device` by command name, run each call as its own command: do not chain it with `;`, `&&`, or `|`, and do not quote its binary path, or the host's allow rule misses the call and it cannot reach the daemon or the device. If the error is `DEVICE_IN_USE`, another session holds the device: open with `--wait <ms>`, or run `agent-device device status --stale` and then `agent-device device release --stale` to clear a reclaimable owner. Never kill daemon processes with `pkill -f agent-device`. Only when the task is specialized (for example gestures, scripting, TV, macOS, remote, or debugging) or a command shape is unclear, run `agent-device help <topic>`. `agent-device --help` lists topics, `agent-device help commands` lists commands; neither is a startup step.
 
-## Decision rules
-
-- Use plain `snapshot` when you need to verify whether text is visible.
-- Use `snapshot -i` mainly for interactive exploration and choosing refs.
-- Use `get`, `is`, or `find` when they can answer the question without changing UI state.
-- Use `fill` to replace text.
-- Use `type` to append text.
-- When a task asks to "go back", use plain `back` for predictable app-owned navigation and reserve `back --system` for platform back gestures or button semantics.
-- Use `type --delay-ms` or `fill --delay-ms` for debounced search fields that drop characters when typed too quickly.
-- If there is no simulator, no app install, or no open app session yet, switch to `bootstrap-install.md` instead of improvising setup steps.
-- Use the smallest unblock action first when transient UI blocks inspection, but do not navigate, search, or enter new text just to make the UI reveal data unless the user asked for that interaction.
-- Do not use external lookups to compensate for missing on-screen data unless the user asked for them.
-- If the needed information is not exposed on screen, say that plainly instead of compensating with extra navigation, text entry, or web search.
-- Prefer `@ref` or selector targeting over raw coordinates.
-
-## Additional references
-
-- Need logs, network, alerts, permissions, or failure triage: [references/debugging.md](references/debugging.md)
-- Need screenshots, diff, recording, replay maintenance, or perf data: [references/verification.md](references/verification.md)
-- Need desktop surfaces, menu bar behavior, or macOS-specific interaction rules: [references/macos-desktop.md](references/macos-desktop.md)
-- Need remote HTTP transport, `--remote-config` launches, or tenant leases on a remote macOS host: [references/remote-tenancy.md](references/remote-tenancy.md)
+To capture network traffic on a Limrun session, see `agent-device help remote` or the Limrun docs.

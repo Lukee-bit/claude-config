@@ -1,0 +1,66 @@
+name: Update stack tools
+# Keeps tools/ pins and vendored skills/ in sync with each upstream source repo.
+# Runs daily and on demand. Commits land on main via the ruleset-bypass deploy key
+# (same secret as sync-comet); sync-comet then merges main into comet.
+on:
+  schedule:
+    - cron: "17 6 * * *" # 06:17 UTC daily
+  workflow_dispatch:
+  push:
+    paths:
+      - "tools/stack-sources.json"
+      - "bin/update-stack-tools"
+      - ".github/workflows/update-stack-tools.yml"
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-stack-tools
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main (bypass deploy key)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          # Same deploy key as sync-comet; on the protect-main ruleset bypass list.
+          ssh-key: ${{ secrets.COMET_SYNC_KEY }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Refresh pins and skills
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          chmod +x bin/update-stack-tools
+          python3 bin/update-stack-tools --changelog
+
+      - name: Commit and push if changed
+        run: |
+          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]; then
+            echo "No stack updates."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore(stack): refresh tools and skills from upstream"
+          git push origin HEAD:main

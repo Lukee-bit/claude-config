@@ -39,9 +39,14 @@ command -v claude >/dev/null || echo "note: 'claude' CLI not found; plugin steps
 if [ $TOOLS -eq 1 ]; then
   say "Homebrew packages"
   run brew install rtk ollama node pnpm gh
-  say "uv tools"
-  for t in jcodemunch-mcp mcp-obsidian mcptoon obsidian-wiki specify-cli; do run uv tool install "$t" || true; done
-  run uv tool install -p 3.13 serena-agent || true
+  say "uv tools (pinned in tools/uv-tools.txt)"
+  uv_spec() { # name -> name==ver from tools/uv-tools.txt (latest pin), else name
+    local n="$1" ver
+    ver=$(awk -v n="$n" '$1==n { v=$2; sub(/^v/,"",v); print v; exit }' tools/uv-tools.txt)
+    if [ -n "$ver" ]; then echo "${n}==${ver}"; else echo "$n"; fi
+  }
+  for t in jcodemunch-mcp mcp-obsidian mcptoon obsidian-wiki specify-cli; do run uv tool install "$(uv_spec "$t")" || true; done
+  run uv tool install -p 3.13 "$(uv_spec serena-agent)" || true
   say "npm globals"
   while read -r pkg; do [ -n "$pkg" ] && [ "${pkg%%@*}" != "npm" ] && run npm install -g "$pkg"; done < tools/npm-global.txt
   say "lumen (single binary)"
@@ -106,10 +111,10 @@ say "Lightpanda (primary browser, Chrome is the fallback)"
 if [ $DRY -eq 0 ] && [ ! -x "$HOME/.local/bin/lightpanda" ]; then
   case "$(uname -m)" in arm64) LP=lightpanda-aarch64-macos;; *) LP=lightpanda-x86_64-macos;; esac
   mkdir -p "$HOME/.local/share/lightpanda" "$HOME/.local/bin"
-  fetch "https://github.com/lightpanda-io/browser/releases/download/1.0.3/$LP" "$HOME/.local/share/lightpanda/$LP"
+  fetch "https://github.com/lightpanda-io/browser/releases/download/1.0.6/$LP" "$HOME/.local/share/lightpanda/$LP"
   chmod +x "$HOME/.local/share/lightpanda/$LP"; xattr -d com.apple.quarantine "$HOME/.local/share/lightpanda/$LP" 2>/dev/null || true
   ln -sf "$HOME/.local/share/lightpanda/$LP" "$HOME/.local/bin/lightpanda"
-else echo "  would install lightpanda 1.0.3 from GitHub releases (or already present)"; fi
+else echo "  would install lightpanda 1.0.6 from GitHub releases (or already present)"; fi
 say "FigCraft CLI + MCP server (design; the app itself is a manual download from the figcraft releases page)"
 if [ $DRY -eq 0 ] && [ ! -x "$HOME/.artcraft/bin/figcraft-cli" ]; then
   FT=$(mktemp -d); mkdir -p "$HOME/.artcraft/bin"

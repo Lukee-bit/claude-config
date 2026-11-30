@@ -1,0 +1,357 @@
+{
+  "$schema_comment": "Canonical upstream map for bin/update-stack-tools. Installers read the generated pin files; this file drives automatic updates.",
+  "npm": [
+    "@astryxdesign/cli",
+    "@bilalba/fig-mcp",
+    "@caveman-ai/cli",
+    "@colbymchenry/codegraph",
+    "@fission-ai/openspec",
+    "agent-desktop",
+    "agent-device",
+    "context-mode",
+    "npm",
+    "ui-ux-pro-max-cli"
+  ],
+  "npm_windows_overrides": [
+    "context-mode",
+    "@caveman-ai/cli",
+    "@fission-ai/openspec"
+  ],
+  "uv": [
+    "jcodemunch-mcp",
+    "mcp-obsidian",
+    "mcptoon",
+    "obsidian-wiki",
+    "scancode-toolkit",
+    "semgrep",
+    "serena-agent",
+    "specify-cli"
+  ],
+  "brew": [
+    "gh",
+    "node",
+    "ollama",
+    "pnpm",
+    "rtk"
+  ],
+  "git": [
+    {
+      "name": "Kwipu",
+      "repo": "benmaster82/Kwipu",
+      "ref": "HEAD"
+    },
+    {
+      "name": "lukes-skills",
+      "repo": "Lukee-bit/lukes-skills",
+      "ref": "HEAD"
+    }
+  ],
+  "npx_pins": [
+    {
+      "package": "@upstash/context7-mcp",
+      "files": [
+        "mcptoon/config.json"
+      ]
+    },
+    {
+      "package": "@playwright/mcp",
+      "files": [
+        "mcptoon/config.json"
+      ]
+    },
+    {
+      "package": "chrome-devtools-mcp",
+      "files": [
+        "mcptoon/config.json"
+      ]
+    }
+  ],
+  "github_releases": [
+    {
+      "id": "lumen",
+      "repo": "ory/lumen",
+      "asset_hint": "lumen-",
+      "replace": [
+        {
+          "file": "install.sh",
+          "find": "lumen-[0-9.]+-darwin-",
+          "tag_group": true,
+          "patterns": [
+            "lumen 0\\.\\d+\\.\\d+",
+            "v0\\.\\d+\\.\\d+/lumen-0\\.\\d+\\.\\d+"
+          ]
+        },
+        {
+          "file": "install.ps1",
+          "patterns": [
+            "lumen 0\\.\\d+\\.\\d+",
+            "v0\\.\\d+\\.\\d+/lumen-0\\.\\d+\\.\\d+"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lightpanda-macos",
+      "repo": "lightpanda-io/browser",
+      "replace": [
+        {
+          "file": "install.sh",
+          "patterns": [
+            "lightpanda-io/browser/releases/download/[0-9.]+/",
+            "lightpanda [0-9.]+ from GitHub"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lightpanda-windows",
+      "repo": "qidiai/lightpanda-windows-port",
+      "replace": [
+        {
+          "file": "install.ps1",
+          "patterns": [
+            "portable-v[0-9.]+/lightpanda-portable",
+            "lightpanda portable-v[0-9.]+"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rtk",
+      "repo": "rtk-ai/rtk",
+      "note": "Version also written via brew.txt; Windows installer reads brew.txt for the tag."
+    }
+  ],
+  "skills": [
+    {
+      "name": "composition-patterns",
+      "repo": "vercel-labs/agent-skills",
+      "path": "skills/composition-patterns"
+    },
+    {
+      "name": "deploy-to-vercel",
+      "repo": "vercel-labs/agent-skills",
+      "path": "skills/deploy-to-vercel"
+    },
+    {
+      "name": "react-best-practices",
+      "repo": "vercel-labs/agent-skills",
+      "path": "skills/react-best-practices"
+    },
+    {
+      "name": "react-native-skills",
+      "repo": "vercel-labs/agent-skills",
+      "path": "skills/react-native-skills"
+    },
+    {
+      "name": "react-view-transitions",
+      "repo": "vercel-labs/agent-skills",
+      "path": "skills/react-view-transitions"
+    },
+    {
+      "name": "vercel-cli-with-tokens",
+      "repo": "vercel-labs/agent-skills",
+      "path": "skills/vercel-cli-with-tokens"
+    },
+    {
+      "name": "vercel-optimize",
+      "repo": "vercel-labs/agent-skills",
+      "path": "skills/vercel-optimize"
+    },
+    {
+      "name": "web-design-guidelines",
+      "repo": "vercel-labs/agent-skills",
+      "path": "skills/web-design-guidelines"
+    },
+    {
+      "name": "writing-guidelines",
+      "repo": "vercel-labs/agent-skills",
+      "path": "skills/writing-guidelines"
+    },
+    {
+      "name": "banner-design",
+      "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "path": ".claude/skills/banner-design"
+    },
+    {
+      "name": "brand",
+      "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "path": ".claude/skills/brand"
+    },
+    {
+      "name": "design",
+      "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "path": ".claude/skills/design"
+    },
+    {
+      "name": "design-system",
+      "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "path": ".claude/skills/design-system"
+    },
+    {
+      "name": "slides",
+      "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "path": ".claude/skills/slides"
+    },
+    {
+      "name": "ui-styling",
+      "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "path": ".claude/skills/ui-styling"
+    },
+    {
+      "name": "ui-ux-pro-max",
+      "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "path": ".claude/skills/ui-ux-pro-max"
+    },
+    {
+      "name": "shadcn",
+      "repo": "shadcn-ui/ui",
+      "path": "skills/shadcn"
+    },
+    {
+      "name": "migrate-radix-to-base",
+      "repo": "shadcn-ui/ui",
+      "path": "skills/migrate-radix-to-base"
+    },
+    {
+      "name": "frontend-design",
+      "repo": "anthropics/skills",
+      "path": "skills/frontend-design"
+    },
+    {
+      "name": "harness-init",
+      "repo": "nickyeolk/agentic_doc_harness",
+      "path": ".claude/skills/harness-init"
+    },
+    {
+      "name": "vault-context",
+      "repo": "nickyeolk/agentic_doc_harness",
+      "path": ".claude/skills/vault-context"
+    },
+    {
+      "name": "vault-discover",
+      "repo": "nickyeolk/agentic_doc_harness",
+      "path": ".claude/skills/vault-discover"
+    },
+    {
+      "name": "obsidian-tooling",
+      "repo": "nickyeolk/agentic_doc_harness",
+      "path": ".claude/skills/obsidian-tooling"
+    },
+    {
+      "name": "architecture-decision-records",
+      "repo": "affaan-m/ECC",
+      "path": "skills/architecture-decision-records"
+    },
+    {
+      "name": "humanizer",
+      "repo": "NulightJens/humanizer-stack",
+      "path": "skills/humanizer"
+    },
+    {
+      "name": "structural-humanizer",
+      "repo": "NulightJens/humanizer-stack",
+      "path": "skills/structural-humanizer"
+    },
+    {
+      "name": "design-review",
+      "repo": "AslanMazhidov/design-review-skill",
+      "path": ".",
+      "root_is_skill": true
+    },
+    {
+      "name": "fig-parser",
+      "repo": "sunyui/figma-parser",
+      "path": ".",
+      "root_is_skill": true
+    },
+    {
+      "name": "figcraft",
+      "repo": "Vinciux99/artcraft-claude-skills",
+      "path": "plugins/figcraft/skills/figcraft"
+    },
+    {
+      "name": "mcptoon",
+      "repo": "activeing123/mcptoon",
+      "path": "skills/mcptoon"
+    },
+    {
+      "name": "unslop",
+      "repo": "heydamir/unslop",
+      "path": "skills/unslop"
+    },
+    {
+      "name": "untangle-codebase",
+      "repo": "caldoai/skills",
+      "path": "skills/untangle-codebase"
+    },
+    {
+      "name": "anti-sycophancy",
+      "repo": "0xcjl/anti-sycophancy",
+      "path": ".",
+      "root_is_skill": true
+    },
+    {
+      "name": "react-native-best-practices",
+      "repo": "callstackincubator/agent-skills",
+      "path": "skills/react-native-best-practices"
+    },
+    {
+      "name": "agent-desktop",
+      "repo": "vercel-labs/agent-desktop",
+      "path": "skills/agent-desktop"
+    },
+    {
+      "name": "agent-device",
+      "repo": "callstack/agent-device",
+      "path": "skills/agent-device"
+    },
+    {
+      "name": "expo-animation",
+      "repo": "expo/skills",
+      "path": "plugins/expo/skills/expo-animation"
+    },
+    {
+      "name": "expo-design-system",
+      "repo": "expo/skills",
+      "path": "plugins/expo/skills/expo-design-system"
+    },
+    {
+      "name": "expo-native-ui",
+      "repo": "expo/skills",
+      "path": "plugins/expo/skills/expo-native-ui"
+    },
+    {
+      "name": "expo-router",
+      "repo": "expo/skills",
+      "path": "plugins/expo/skills/expo-router"
+    },
+    {
+      "name": "karpathy-guidelines",
+      "repo": "forrestchang/andrej-karpathy-skills",
+      "path": "skills/karpathy-guidelines"
+    },
+    {
+      "name": "llm-wiki",
+      "repo": "Ar9av/obsidian-wiki",
+      "path": "skills/llm-wiki"
+    },
+    {
+      "name": "wiki-capture",
+      "repo": "Ar9av/obsidian-wiki",
+      "path": "skills/wiki-capture"
+    },
+    {
+      "name": "wiki-query",
+      "repo": "Ar9av/obsidian-wiki",
+      "path": "skills/wiki-query"
+    }
+  ],
+  "skills_local_only": [
+    "astryx",
+    "google-maps-scraper",
+    "orca-cli",
+    "orca-computer-use",
+    "orchestration"
+  ]
+}

@@ -18,7 +18,7 @@ TOOLS = HOME / ".claude-tools"
 BIN_SCRIPTS = ["spec-bootstrap", "index-bootstrap",
                "kwipu-mcp", "mcp-obsidian-run", "codegraph-run",
                "semgrep-mcp-run",
-               "_platform.sh", "semgrep-roots-shim.py", "kwipu-build.py", "config-sync"]
+               "_platform.sh", "semgrep-roots-shim.py", "kwipu-build.py", "config-sync", "update-stack-tools"]
 # Third-party skills keep their own licenses; skip app-managed and unknown-origin ones.
 SKILL_SKIP = {"synced", "learned", "codex-transfer"}
 COPY_IGNORE = shutil.ignore_patterns("node_modules", ".git", ".DS_Store", "__pycache__", "*.pyc")
@@ -49,7 +49,7 @@ def run(*cmd: str) -> str:
 
 def main() -> None:
     # hand-maintained files that live in dirs this script regenerates
-    keep = {rel: (OUT / rel).read_bytes() for rel in ("launchd/io.lightpanda.serve.plist", "tools/git-sources.txt", "tools/folded-skills.txt") if (OUT / rel).exists()}
+    keep = {rel: (OUT / rel).read_bytes() for rel in ("launchd/io.lightpanda.serve.plist", "tools/git-sources.txt", "tools/folded-skills.txt", "tools/stack-sources.json") if (OUT / rel).exists()}
     for d in ("claude", "bin", "mcptoon", "launchd", "tools", "skills"):
         shutil.rmtree(OUT / d, ignore_errors=True)
     for rel, data in keep.items():
