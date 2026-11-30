@@ -45,8 +45,8 @@ if [ $TOOLS -eq 1 ]; then
     ver=$(awk -v n="$n" '$1==n { v=$2; sub(/^v/,"",v); print v; exit }' tools/uv-tools.txt)
     if [ -n "$ver" ]; then echo "${n}==${ver}"; else echo "$n"; fi
   }
-  for t in jcodemunch-mcp mcp-obsidian mcptoon obsidian-wiki specify-cli; do run uv tool install "$(uv_spec "$t")" || true; done
-  run uv tool install -p 3.13 "$(uv_spec serena-agent)" || true
+  for t in jcodemunch-mcp mcp-obsidian mcptoon obsidian-wiki specify-cli; do run uv tool install --force "$(uv_spec "$t")" || true; done
+  run uv tool install --force -p 3.13 "$(uv_spec serena-agent)" || true
   say "npm globals"
   while read -r pkg; do [ -n "$pkg" ] && [ "${pkg%%@*}" != "npm" ] && run npm install -g "$pkg"; done < tools/npm-global.txt
   say "lumen (single binary)"
