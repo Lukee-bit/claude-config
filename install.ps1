@@ -50,9 +50,19 @@ if (-not $NoTools) {
     Run { winget install -e --id $p --accept-source-agreements --accept-package-agreements --silent } "winget install $p"
   }
   Sync-Path
-  Say 'uv tools'
-  foreach ($t in 'jcodemunch-mcp', 'mcp-obsidian', 'mcptoon', 'obsidian-wiki', 'specify-cli', 'semgrep') { Run { uv tool install $t } "uv tool install $t" }
-  Run { uv tool install -p 3.13 serena-agent } 'uv tool install serena-agent'
+  Say 'uv tools (pinned in tools/uv-tools.txt)'
+  $uvPin = @{}
+  foreach ($l in Lines tools/uv-tools.txt) {
+    $parts = $l -split '\s+', 2
+    if ($parts.Count -ge 2) { $uvPin[$parts[0]] = ($parts[1] -replace '^v', '') }
+  }
+  function Uv-Spec([string]$Name) { if ($uvPin.ContainsKey($Name)) { "$Name==$($uvPin[$Name])" } else { $Name } }
+  foreach ($t in 'jcodemunch-mcp', 'mcp-obsidian', 'mcptoon', 'obsidian-wiki', 'specify-cli', 'semgrep') {
+    $spec = Uv-Spec $t
+    Run { uv tool install $spec } "uv tool install $spec"
+  }
+  $serena = Uv-Spec serena-agent
+  Run { uv tool install -p 3.13 $serena } "uv tool install -p 3.13 $serena"
   Sync-Path
   Say 'npm globals (tools/npm-global.txt, with windows/tools/npm-overrides.txt)'
   $ov = @{}; foreach ($l in Lines windows/tools/npm-overrides.txt) { $ov[$l.Substring(0, $l.LastIndexOf('@'))] = $l }

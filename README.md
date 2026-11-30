@@ -136,7 +136,7 @@ skills/            user skills (third-party skills keep their own licenses)
 bin/               helper scripts that the hooks call
 mcptoon/           gateway config (upstream servers behind the gateway)
 launchd/           caveman proxy and Lightpanda CDP daemon
-tools/             brew, uv, npm and Ollama model lists with versions
+tools/             brew, uv, npm, git and Ollama pins; stack-sources.json drives auto-updates
 windows/           Windows render of the same templates (install.ps1)
 opencode/          OpenCode V2 surface (install-opencode.*)
 cursor/            Cursor IDE + Cursor Code surface (install-cursor.*)
@@ -157,7 +157,9 @@ INSTALL-FOR-AGENTS.md  steps for an agent given this repo
 - Serena runs in its `claude-code` context, so through mcptoon it exposes `initial_instructions` and `serena_repl`; the symbol tools are called through the repl. Only `guard-pack` from claude-code-hooks is installed (it bundles the seven guard hooks); the other catalog plugins are not. Guard plugins block edits to hook and settings files by design: disable one for a session if you need to change them. Perplexity MCP and Semgrep Guardian were dropped because they need paid accounts.
 
 ## Keeping it current
-Run `python3 export.py` after changing the stack, review `git diff`, commit. The script scans its output for secret-like strings and stops if it finds any. Never add `~/.claude.json`, transcripts, `obsidian.env` or `.env` files.
+Tool and skill versions are pinned in `tools/` (and vendored under `skills/`) from the upstream map in `tools/stack-sources.json`. `.github/workflows/update-stack-tools.yml` runs daily, refreshes every pin and vendored skill from its source repo via `bin/update-stack-tools`, commits to `main`, and `sync-comet` then merges into `comet`. A fresh install therefore gets the latest stack the automation has applied.
+
+On a machine that already has the config: `~/.claude-tools/bin/config-sync status` (or `/config-update`) pulls the repo and re-runs the installer. After changing the stack by hand, run `python3 export.py`, review `git diff`, commit. The script scans its output for secret-like strings and stops if it finds any. Never add `~/.claude.json`, transcripts, `obsidian.env` or `.env` files. To refresh pins/skills locally: `python3 bin/update-stack-tools`.
 
 ## Source repositories
 Upstream repo for every tool in the stack. `install.sh` installs the Homebrew packages (rtk, ollama, gh) through `brew`; their sites are https://www.rtk-ai.app/ and https://ollama.com/. Links were taken from package metadata, `plugins.json`, the local clones and `gh repo view`.

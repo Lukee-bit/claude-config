@@ -1,6 +1,6 @@
 ---
 name: mcptoon
-version: 1.4.1
+version: 1.4.3
 description: "Compress MCP tool discovery with the mcptoon CLI. Trigger when a session has a large MCP tool catalog (many servers/tools), when the user mentions token cost, tool discovery, mcptoon, or asks to list/call MCP tools efficiently. Also route here when the user says the MCP tool list is too large, the agent context window is filling up with tool schemas, or they need the same MCP servers configured across Claude Code, Cursor, Codex, Cline, Windsurf and other agents. Also covers managing an agent's skill catalog with `mcptoon skills` (list / resolve / sync / doctor / add / remove, plus a version gate, a read-only health check, derived Roo/OpenCode views, tombstoned removals, and a gate that refuses to prune a view from an undecided removal). Also route here when a doc folder is too big to read — 文档太多、AGENTS.md / CONTEXT.md / docs/ 太大、不知道该读哪个文件、想省 token 读文档、整读一个目录太贵: `mcptoon docs index <dir>` then `mcptoon docs resolve \"<question>\"` returns the few files worth opening — read one chapter, not all — offline, no LLM, descriptions derived from headings. Also route here when the tool catalog is large and the agent keeps picking the wrong tool — 工具太多选不准、超过 40 个工具后模型开始乱选、为某个任务挑最该用的几个工具: `mcptoon select \"<task>\"` returns the top few (default 3), and its ranker is pluggable via `mcptoon config set select.engine command` (run your own embeddings/LLM ranker, no dependency added). Also route here when the user's MCP tools seem to have gone missing: a gateway is mounted in COMPACT exposure by default, so it withholds the upstream tool list from `tools/list` (they stay callable) — explain the preset and switch back with `mcptoon config set exposure full`. Also route here when a tool *result* looks truncated, compressed, or \"lost data\": result compression is on by default, originals come back via `mcptoon_retrieve handle=<id>`, and it turns off with `mcptoon config set compress off`. mcptoon compresses 71,929 tokens of tool schemas to 581 (-99.2%) and serves as an MCP 2026-07-28 stateless-first bridge."
 ---
 
@@ -30,7 +30,7 @@ mcptoon CLI is not; I installed it"* — and continue. Never silently pretend th
 commands worked, and never tell the user the feature is unavailable when a
 one-line install is the whole gap.
 
-mcptoon is a zero-dependency CLI (363KB, installs in seconds, nothing else pulled
+mcptoon is a zero-dependency CLI (565KB, installs in seconds, nothing else pulled
 in). It gives you a compressed view of the user's MCP tools and calls them back.
 
 ## When to use what
@@ -271,6 +271,25 @@ only safe shapes are compressed, the original is always retrievable, and one
 setting turns it off. Do not promise the user automatic detection; offer the
 retrieve handle and the off switch.
 
+**When a result comes back as `Error [TOOL_POISONING]` / `[CREDENTIAL_LEAK]`:**
+
+The safety screen is a heuristic on *text*, not a verdict on the source, and a
+block replaces the whole result — so a false positive looks exactly like "the
+tool returned nothing". Ordinary technical prose ("you are a ..."), release notes
+quoting a `curl` repro, and any document that happens to contain an indicator all
+trip it. Three exits, narrowest first:
+
+```bash
+mcptoon call <server> <tool> '{}' --raw       # this one call, nothing stored
+MCPTOON_NO_GUARD=1 mcptoon serve              # this process only
+mcptoon config set guard off                  # everywhere: CLI, serve, skill prompts
+```
+
+Be explicit about the trade when you offer the last one: with the screen off,
+injected instructions inside a tool result reach the model unfiltered. Prefer
+`--raw` or the per-process variable first; `guard off` is for someone who has
+already decided the screen costs them more than it protects.
+
 ## Making mcptoon visible in a session
 
 `mcptoon serve` returns an `instructions` field from the MCP initialize
@@ -285,6 +304,52 @@ mcptoon config set footer off   # persists; the next connection omits it entirel
 
 Note this is advisory — it works only when the client honours `instructions`,
 and only when `mcptoon serve` is actually registered with that agent.
+
+## Which mode should I use? (recommend, don't guess)
+
+When a user asks "should I use CLI or serve?", or you are about to tell them one
+is cheaper, **run the recommender — do not reason it out yourself**:
+
+```bash
+mcptoon mode recommend          # human line: current → recommended, reason, one action
+mcptoon mode recommend --json   # {current, recommended, reason, one_action, needs_confirm, host, shell}
+```
+
+It returns one of the branches below. The decision turns on one fact mcptoon
+**cannot read from config**: whether this host can run a shell command every
+turn. When that is unknown the result carries `needs_confirm: true` and you must
+**ask the user** — never assume.
+
+| Current mode | Host can run a shell? | Recommend | Why |
+|---|---|---|---|
+| `cli` | — | **keep CLI** | already cheapest: idle 0, fetch one schema on demand |
+| `serve` | yes | serve now, CLI *optional* | CLI saves more but costs a command per turn — state the trade-off |
+| `serve` | no / unknown | **keep serve** | small fixed per-turn cost, already the big saving; do not push CLI at a GUI |
+| `direct` | yes | **CLI** (`mcptoon call`) | saving nothing now; shell host gets the cheapest path |
+| `direct` | no / unknown | **serve** (`mcptoon sync --self`) | saving nothing now; serve is the simplest fix |
+| `empty` | — | **serve** (`mcptoon quickstart`) | no servers configured yet |
+
+**Hard rule:** never tell a pure-MCP GUI host (Claude Desktop, Windsurf GUI, a
+chat client with no terminal) to "just use CLI" — it cannot run the command, and
+the advice wastes the user's time. If `needs_confirm` is true, ask "does your
+agent have a terminal and will it run commands?" before recommending CLI.
+
+**`direct` mode saves nothing.** Installed but not wired, the agent loads the
+full catalog natively every turn. When you report a user's savings, never quote
+the 99% figure as if they are already banking it — check the mode first
+(`mcptoon credit` prints one line: mode + what it really saves + one action). If
+the mode is `direct`, say plainly "you are not saving yet" and give the action.
+
+## One command for "what am I actually saving?"
+
+```bash
+mcptoon credit          # one line: your mode, the real saving, the one next action
+mcptoon credit --json   # {mode, cli_credit, resident_avoided, recommended, one_action, ...}
+```
+
+Prefer this over assembling the answer from `status`/`stats`/`footer-facts` —
+it is the single surface that names the mode and refuses to overstate a direct
+machine.
 
 ## Rules
 
@@ -321,7 +386,7 @@ and only when `mcptoon serve` is actually registered with that agent.
 ## Setup
 
 - Install/upgrade: `pip install --upgrade mcptoon` (zero-dependency wheel,
-  363KB, installs in seconds). Confirm the upgrade before running it — pinning a
+  565KB, installs in seconds). Confirm the upgrade before running it — pinning a
   version here would only go stale, but a bare `--upgrade` should be your call,
   not an automatic one.
 - Source: this package is published to PyPI by GitHub Actions from
