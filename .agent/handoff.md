@@ -2,16 +2,16 @@
 
 <!-- handoff:narrative:begin -->
 ## Where I stopped
+- Stack tools now auto-refresh from upstream: `tools/stack-sources.json`, `bin/update-stack-tools`, and `.github/workflows/update-stack-tools.yml` (daily commit to `main` via `COMET_SYNC_KEY`; `sync-comet` merges into `comet`). Pins and vendored skills were refreshed on branch `Lukee-bit/update-stack-tools-from`.
 - `main` is the shared config; `comet` is main plus personal/Comet-only settings (Comet fallback browser, `"model": "opusplan"` in `claude/settings.json`).
-- `.github/workflows/sync-comet.yml` merges every push to main into `comet`. It uses a deploy key (secret `COMET_SYNC_KEY`) that is on the `protect-main-owner-approval` ruleset bypass list, and `CHANGELOG.md` merges with `merge=union` because both branches prepend entries. PRs #8-#15 are merged.
-- Project memory, context and notes (this `.agent/` folder, the Obsidian vault files, `_raw/`, `.specify/`, `openspec/`, `.claude/` commands and skills) are now committed so another harness or fork can pick up from here. Excluded on purpose: `.env`, `.obsidian/plugins/` (holds an API key), `.codegraph/` (rebuildable index), `.claude/settings.local.json`, `.serena/project.local.yml`, caches and `.agent/.buffer/`.
+- Project memory, context and notes stay committed for harness handoff. Excluded on purpose: `.env`, `.obsidian/plugins/`, `.codegraph/`, `.claude/settings.local.json`, `.serena/project.local.yml`, caches and `.agent/.buffer/`.
 
 ## Next steps
-1. Fresh clone: read this file, then `.agent/memory/MEMORY.md`, then `AGENTS.md`.
-2. `.agent/mcp-servers.json` lists the MCP servers the original machine ran; import with `mcptoon import --file .agent/mcp-servers.json --write` and fix paths (`$HOME` stands for the home directory).
-3. Rebuild the code index with `codegraph init -y`. Re-create `.env` (`OBSIDIAN_VAULT_PATH`) locally.
-4. Promote the notes in `_raw/` with `/wiki-ingest`.
-5. User-only: remove the GitKraken and github plugins on claude.ai, revoke the github-direct token (see `_meta/todos.md`).
+1. Merge the stack-tools PR into `main` (comet follows via sync-comet).
+2. Fresh clone: read this file, then `.agent/memory/MEMORY.md`, then `AGENTS.md`.
+3. `.agent/mcp-servers.json` lists MCP servers; import with `mcptoon import --file .agent/mcp-servers.json --write` and fix paths (`$HOME`).
+4. Rebuild the code index with `codegraph init -y`. Re-create `.env` (`OBSIDIAN_VAULT_PATH`) locally.
+5. After pull: `config-sync apply` (or re-run installer); for Caveman 5.x run `caveman setup` so the proxy matches.
 
 ## Open decisions
 - The ruleset requires a status check named `check` that no workflow produces; PRs need an admin bypass merge. Add a `check` job or drop the requirement.

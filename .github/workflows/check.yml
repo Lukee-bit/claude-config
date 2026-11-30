@@ -1,0 +1,24 @@
+name: check
+# Satisfies the protect-main ruleset required status check named `check`.
+on:
+  pull_request:
+  push:
+    branches: [main, comet]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Validate stack sources and updater
+        run: |
+          python3 -m json.tool tools/stack-sources.json > /dev/null
+          python3 -m py_compile bin/update-stack-tools
+          test -f tools/npm-global.txt
+          test -f tools/uv-tools.txt
+          test -f tools/brew.txt
+          test -f tools/git-sources.txt
+          test -f .github/workflows/update-stack-tools.yml

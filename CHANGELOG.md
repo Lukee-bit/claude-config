@@ -3,6 +3,13 @@
 Newest first. `config-sync` shows these lines to Claude when the repo moves ahead of what is installed; `/config-update` applies them.
 Each entry says what changed and whether anything needs doing beyond the re-run installer (`config-sync apply` does the re-run).
 
+## 2026-11-30 Stack tools track upstream automatically
+- Added `tools/stack-sources.json` (upstream map for every pin and vendored skill) and `bin/update-stack-tools` (refreshes npm/uv/brew/git/npx pins, binary release tags, and `skills/` from each source repo). `.github/workflows/update-stack-tools.yml` runs daily and on changes to that map, commits to `main` with the ruleset-bypass deploy key; `sync-comet` then merges into `comet`.
+- Installers now install uv tools at the versions pinned in `tools/uv-tools.txt` (`name==ver`), matching how npm globals are pinned.
+- One-shot refresh applied: Caveman CLI 5.1.0, OpenSpec 2.2.0, context-mode 2.2.4, mcptoon 0.8.41, jCodeMunch 1.108.510, Lightpanda 1.0.6, Context7/Playwright/Chrome DevTools MCP bumps, and vendored skills synced from their upstreams (Orca stubs, astryx, google-maps-scraper left local).
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`. On an existing Caveman install, re-run `caveman setup` after the CLI bump so the proxy matches 5.x.
+
+
 ## 2026-11-21 vault-bootstrap, /ask and /modularize move to Luke's skills
 - `vault-bootstrap` (now Python, plus `obsidian_trust.py` beside it), `/ask` and `/modularize` come from https://github.com/Lukee-bit/lukes-skills at the pinned commit in `tools/git-sources.txt`. Same install path (`~/.claude-tools/bin/vault-bootstrap`); `~/.config/vault-bootstrap/config.json` turns the Local REST API plugin setup on, so the vault files are unchanged. `/ask` and `/modularize` lose the named code-search tools (wording is generic). `bin/vault-bootstrap`, `bin/obsidian-trust-vault.py` and the repo copies of the two commands are removed. The OpenCode adapter still lives here; it now runs `vault-bootstrap` with Python.
 - Action: re-run the installer (`config-sync apply`). On Windows the Claude SessionStart hook now runs it with `python`.
