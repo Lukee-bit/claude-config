@@ -72,6 +72,14 @@ case "$cmd" in
       echo "config-sync: pull failed (local changes in $REPO?). Commit, stash, or discard them, then retry."
       exit 1
     fi
+    # After pull, re-exec the repo copy so this apply uses the latest updater (not a stale ~/.claude-tools/bin copy).
+    self="$(cc_path "$REPO/bin/config-sync")"
+    if [ -f "$self" ] && [ "$(cc_path "$0")" != "$self" ]; then
+      reargs=(apply)
+      [ "$NO_TOOLS" -eq 1 ] && reargs+=(--no-tools)
+      [ -n "$HARNESSES" ] && reargs+=(--harnesses "$HARNESSES")
+      exec bash "$self" "${reargs[@]}"
+    fi
     # Prefer harnesses the user chose before; allow override; else setup detects.
     if [ -z "$HARNESSES" ] && [ -f "$CT/harnesses" ]; then
       HARNESSES="$(tr -d '\r\n' < "$CT/harnesses")"
