@@ -81,7 +81,7 @@
       ],
       "args": [
         "-y",
-        "@upstash/context7-mcp@4.9.1"
+        "@upstash/context7-mcp@4.9.2"
       ]
     },
     "lightpanda": {
