@@ -2,7 +2,7 @@
 @bilalba/fig-mcp@1.1.5
 @caveman-ai/cli@5.1.0
 @colbymchenry/codegraph@1.6.7
-@fission-ai/openspec@2.2.0
+@fission-ai/openspec@2.3.0
 agent-desktop@1.4.0
 agent-device@0.21.46
 billion-context@0.1.218
