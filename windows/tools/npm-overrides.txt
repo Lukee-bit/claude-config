@@ -1,6 +1,6 @@
 # Windows-only overrides for tools/npm-global.txt (name@version).
 # Kept aligned with latest by bin/update-stack-tools; override only when Windows must differ.
-context-mode@2.2.4
+context-mode@2.2.7
 @caveman-ai/cli@5.1.0
 @fission-ai/openspec@2.3.0
 billion-context@0.1.218
