@@ -13,6 +13,12 @@ Each entry says what changed and whether anything needs doing beyond the re-run 
 
 ## 2026-11-17 comet branch
 - Main plus the Comet fallback: `playwright-fallback` / `chrome-devtools-fallback` attach to the real Comet profile (port 9223) via `bin/comet-*`. Merge main into this branch after each main change: `git merge origin/main`.
+## 2026-12-05 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @astryxdesign/cli@0.7.19; npm @bilalba/fig-mcp@1.1.5; npm @caveman-ai/cli@5.1.0; npm @colbymchenry/codegraph@1.6.7; npm @fission-ai/openspec@2.3.0; npm agent-desktop@1.4.0; npm agent-device@0.21.46; npm billion-context@0.1.218; npm context-mode@2.2.7; npm npm@12.2.3; npm ui-ux-pro-max-cli@2.15.0; uv jcodemunch-mcp v1.108.529; uv mcp-obsidian v0.2.3; uv mcptoon v0.8.44; uv obsidian-wiki v2026.12.1; uv scancode-toolkit v33.0.0; uv semgrep v1.188.0; uv serena-agent v2.1.0; uv specify-cli v1.4.8; brew gh 2.106.1…
+- Skills synced: 4 (ui-ux-pro-max, unslop, agent-desktop, llm-wiki)
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
 ## 2026-12-04 Stack tools refreshed from upstream
 - Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
 - Version bumps: npm @astryxdesign/cli@0.7.18; npm @bilalba/fig-mcp@1.1.5; npm @caveman-ai/cli@5.1.0; npm @colbymchenry/codegraph@1.6.7; npm @fission-ai/openspec@2.3.0; npm agent-desktop@1.4.0; npm agent-device@0.21.46; npm billion-context@0.1.218; npm context-mode@2.2.7; npm npm@12.2.3; npm ui-ux-pro-max-cli@2.15.0; uv jcodemunch-mcp v1.108.528; uv mcp-obsidian v0.2.3; uv mcptoon v0.8.44; uv obsidian-wiki v2026.12.1; uv scancode-toolkit v33.0.0; uv semgrep v1.188.0; uv serena-agent v2.1.0; uv specify-cli v1.4.7; brew gh 2.106.1…

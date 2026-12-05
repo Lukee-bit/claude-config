@@ -1,4 +1,4 @@
-@astryxdesign/cli@0.7.18
+@astryxdesign/cli@0.7.19
 @bilalba/fig-mcp@1.1.5
 @caveman-ai/cli@5.1.0
 @colbymchenry/codegraph@1.6.7
