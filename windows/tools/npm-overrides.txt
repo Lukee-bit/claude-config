@@ -3,4 +3,4 @@
 context-mode@2.2.7
 @caveman-ai/cli@5.1.0
 @fission-ai/openspec@2.3.0
-billion-context@0.1.218
+billion-context@0.1.219
