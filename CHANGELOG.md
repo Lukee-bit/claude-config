@@ -11,6 +11,12 @@
 Newest first. `config-sync` shows these lines to Claude when the repo moves ahead of what is installed; `/config-update` applies them.
 Each entry says what changed and whether anything needs doing beyond the re-run installer (`config-sync apply` does the re-run).
 
+## 2026-12-08 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @astryxdesign/cli@0.7.20; npm @bilalba/fig-mcp@1.1.5; npm @caveman-ai/cli@5.1.0; npm @colbymchenry/codegraph@1.6.7; npm @fission-ai/openspec@2.3.0; npm agent-desktop@1.4.0; npm agent-device@0.21.47; npm billion-context@0.1.219; npm context-mode@2.2.11; npm npm@12.2.3; npm ui-ux-pro-max-cli@2.15.0; uv jcodemunch-mcp v1.108.533; uv mcp-obsidian v0.2.3; uv mcptoon v0.8.45; uv obsidian-wiki v2026.12.4; uv scancode-toolkit v33.0.0; uv semgrep v1.188.0; uv serena-agent v2.1.0; uv specify-cli v1.4.9; brew gh 2.106.1…
+- Skills synced: 7 (design-system, ui-styling, ui-ux-pro-max, shadcn, agent-desktop, llm-wiki, wiki-capture)
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
 ## 2026-12-06 Stack tools refreshed from upstream
 - Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
 - Version bumps: npm @astryxdesign/cli@0.7.19; npm @bilalba/fig-mcp@1.1.5; npm @caveman-ai/cli@5.1.0; npm @colbymchenry/codegraph@1.6.7; npm @fission-ai/openspec@2.3.0; npm agent-desktop@1.4.0; npm agent-device@0.21.46; npm billion-context@0.1.219; npm context-mode@2.2.7; npm npm@12.2.3; npm ui-ux-pro-max-cli@2.15.0; uv jcodemunch-mcp v1.108.532; uv mcp-obsidian v0.2.3; uv mcptoon v0.8.45; uv obsidian-wiki v2026.12.2; uv scancode-toolkit v33.0.0; uv semgrep v1.188.0; uv serena-agent v2.1.0; uv specify-cli v1.4.8; brew gh 2.106.1…
