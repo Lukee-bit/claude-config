@@ -22,6 +22,13 @@ Each entry says what changed and whether anything needs doing beyond the re-run 
 
 ## 2026-12-10 Stack tools refreshed from upstream
 - Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm agent-device 0.21.48 -> 0.22.0; npm context-mode 2.2.11 -> 2.2.12; uv jcodemunch-mcp 1.108.535 -> 1.108.536; uv mcptoon 0.8.49 -> 0.8.51; npx @upstash/context7-mcp -> 4.9.9
+- Skills synced: 2 (ui-ux-pro-max, agent-device)
+- Skipped (upstream lookup failed, old pin kept): git lukes-skills: HTTP Error 503: Service Unavailable
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
+## 2026-12-10 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
 - Version bumps: npm agent-desktop 1.4.0 -> 1.4.1; uv mcptoon 0.8.48 -> 0.8.49; uv semgrep 1.188.0 -> 1.189.0; uv specify-cli 1.4.9 -> 1.5.0; npx @upstash/context7-mcp -> 4.9.8; npx @playwright/mcp -> 0.0.86; npx chrome-devtools-mcp -> 1.16.0
 - Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
 
