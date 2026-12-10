@@ -18,7 +18,7 @@ TOOLS = HOME / ".claude-tools"
 BIN_SCRIPTS = ["spec-bootstrap", "index-bootstrap",
                "kwipu-mcp", "mcp-obsidian-run", "codegraph-run",
                "semgrep-mcp-run",
-               "_platform.sh", "semgrep-roots-shim.py", "kwipu-build.py", "config-sync", "update-stack-tools"]
+               "_platform.sh", "semgrep-roots-shim.py", "kwipu-build.py", "config-sync", "update-stack-tools", "bili-mcp", "strip-direct-bili-mcp"]
 # Third-party skills keep their own licenses; skip app-managed and unknown-origin ones.
 SKILL_SKIP = {"synced", "learned", "codex-transfer"}
 COPY_IGNORE = shutil.ignore_patterns("node_modules", ".git", ".DS_Store", "__pycache__", "*.pyc")

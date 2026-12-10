@@ -1,5 +1,6 @@
 name: check
 # Satisfies the protect-main ruleset required status check named `check`.
+# Runs on PRs and on main and comet, so everything here must also pass with comet's extra bin/comet-* scripts.
 on:
   pull_request:
   push:
@@ -9,8 +10,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Validate stack sources and updater
@@ -30,3 +31,37 @@ jobs:
             echo "$extra"
             exit 1
           fi
+      - name: Config JSON parses
+        run: |
+          for f in mcptoon/config.json claude/settings.json claude/mcpServers.json claude/plugins.json .agent/mcp-servers.json; do
+            python3 -m json.tool "$f" > /dev/null || { echo "invalid JSON: $f"; exit 1; }
+          done
+      - name: Shell and Python scripts parse
+        run: |
+          fail=0
+          for f in $(git ls-files bin setup launchd claude cursor windows opencode 'install*' Install.command Update.command); do
+            case "$f" in
+              *.sh|*.command) bash -n "$f" || { echo "bash syntax error: $f"; fail=1; }; continue;;
+              *.py) python3 -m py_compile "$f" || { echo "python syntax error: $f"; fail=1; }; continue;;
+            esac
+            case "$(head -1 "$f" 2>/dev/null)" in
+              '#!'*bash*|'#!'*/sh*) bash -n "$f" || { echo "bash syntax error: $f"; fail=1; };;
+              '#!'*python*) python3 -m py_compile "$f" || { echo "python syntax error: $f"; fail=1; };;
+            esac
+          done
+          exit $fail
+      - name: PowerShell scripts parse
+        shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($f in (git ls-files '*.ps1' | Where-Object { $_ -notmatch '^skills/' })) {
+            $e = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$e)
+            if ($e) { $e | ForEach-Object { Write-Host "${f}:$($_.Extent.StartLineNumber): $($_.Message)" }; $bad = 1 }
+          }
+          exit $bad
+      - name: Windows render and Ollama helper (home folder with a space)
+        run: |
+          python3 windows/check-render.py
+          python3 bin/ollama-setup start --dry-run
+          python3 bin/ollama-setup wait --dry-run
