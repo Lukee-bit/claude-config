@@ -189,7 +189,7 @@ if (-not (Test-Path "$pl/main.js")) {
   Run { New-Item -ItemType Directory -Force $pl | Out-Null; foreach ($a in 'main.js', 'manifest.json', 'styles.css') { Fetch "https://github.com/coddingtonbear/obsidian-local-rest-api/releases/latest/download/$a" "$pl/$a" } } 'download obsidian-local-rest-api release assets'
 }
 
-Say 'Lightpanda (primary browser; unsigned community Windows port, Chrome is the fallback)'
+Say 'Lightpanda (primary browser; unsigned community Windows port, Comet is the fallback)'
 if (-not (Test-Path "$HOME/.local/bin/lightpanda.exe")) {
   Run { $z = Join-Path $Tmp 'lp.zip'; Fetch 'https://github.com/qidiai/lightpanda-windows-port/releases/download/portable-v0.2.5/lightpanda-portable-windows-x64.zip' $z; Expand-Archive $z "$Tmp/lp" -Force; New-Item -ItemType Directory -Force "$HOME/.local/bin" | Out-Null; Copy-Item (Get-ChildItem "$Tmp/lp" -Recurse -Filter 'lightpanda*.exe' | Select-Object -First 1).FullName "$HOME/.local/bin/lightpanda.exe" -Force } 'download lightpanda portable-v0.2.5'
 }
@@ -278,5 +278,5 @@ if (-not $DryRun) {
   (Get-Location).Path -replace '\\', '/' | Set-Content "$HOME/.claude-tools/config-repo" -Encoding ascii
   (git rev-parse HEAD 2>$null) | Set-Content "$HOME/.claude-tools/.config-rev" -Encoding ascii
 }
-Say 'Done. Remaining by hand: figcraft app, open Obsidian once per vault, restart Claude Code, run `mcptoon doctor`. See windows/README.md.'
+Say 'Done. Remaining by hand: Comet (debug port via bin/comet-cdp), figcraft app, open Obsidian once per vault, restart Claude Code, run `mcptoon doctor`. See windows/README.md.'
 
