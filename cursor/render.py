@@ -127,13 +127,27 @@ def merge_gsd_hooks() -> None:
         print("  GSD cursor hook scripts not present (run GSD --cursor or base+GSD install)")
 
 
+def find_git_bin() -> str:
+    """<Git root>\\bin: from git.exe on PATH, then the usual per-machine and per-user folders."""
+    roots = []
+    git = shutil.which("git")
+    if git:
+        g = Path(git).resolve()
+        roots += [g.parent.parent, g.parent.parent.parent]  # <root>\cmd\git.exe or <root>\mingw64\bin\git.exe
+    roots += [Path(r"C:\Program Files\Git"), HOME / "AppData" / "Local" / "Programs" / "Git"]
+    for r in roots:
+        if (r / "bin" / "bash.exe").exists():
+            return str(r / "bin")
+    return r"C:\Program Files\Git\bin"
+
+
 def ensure_git_bin_on_path() -> None:
     """Windows: User PATH must include Git\\bin so bash resolves for wrappers."""
     if not IS_WIN or DRY:
         if DRY and IS_WIN:
             print("  would ensure Git\\bin on User PATH")
         return
-    git_bin = r"C:\Program Files\Git\bin"
+    git_bin = find_git_bin()
     if not Path(git_bin).exists():
         print(f"  note: {git_bin} missing — install Git for Windows")
         return

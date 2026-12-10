@@ -141,20 +141,21 @@ foreach ($k in $toInstall) {
 # ---- 6. run the installers ---------------------------------------------------------------------------------
 if ($DryRun -and $pending) { Write-Host "`nDry run: the installers need the prerequisites above first, so they are not previewed. Nothing was changed." -ForegroundColor Yellow; try { Stop-Transcript | Out-Null } catch { }; exit 0 }
 $csv = $chosen -join ','
+$failedSteps = @()   # a failed step must not stop the other harnesses; it becomes a FAIL row below
 $flags = @(); if ($DryRun) { $flags += '-DryRun' }; if ($NoTools) { $flags += '-NoTools' }
 Say 'Base install (tools, MCP gateway, skills, plugins, services)'
 & pwsh -NoProfile -ExecutionPolicy Bypass -File "$Root/install.ps1" -Harnesses $csv @flags
-if ($LASTEXITCODE) { throw "install.ps1 failed (exit $LASTEXITCODE). The log is $Log" }
+if ($LASTEXITCODE) { Write-Host "  warning: install.ps1 exited with $LASTEXITCODE; continuing with the other harnesses. The log is $Log" -ForegroundColor Yellow; $failedSteps += 'Base install (install.ps1)' }
 Sync-Path
 if ($chosen -contains 'cursor') {
   Say 'Cursor'
   & pwsh -NoProfile -ExecutionPolicy Bypass -File "$Root/install-cursor.ps1" @flags
-  if ($LASTEXITCODE) { throw "install-cursor.ps1 failed (exit $LASTEXITCODE)" }
+  if ($LASTEXITCODE) { Write-Host "  warning: install-cursor.ps1 exited with $LASTEXITCODE; continuing." -ForegroundColor Yellow; $failedSteps += 'Cursor install (install-cursor.ps1)' }
 }
 if ($chosen -contains 'opencode') {
   Say 'OpenCode'
   & pwsh -NoProfile -ExecutionPolicy Bypass -File "$Root/install-opencode.ps1" @flags
-  if ($LASTEXITCODE) { throw "install-opencode.ps1 failed (exit $LASTEXITCODE)" }
+  if ($LASTEXITCODE) { Write-Host "  warning: install-opencode.ps1 exited with $LASTEXITCODE; continuing." -ForegroundColor Yellow; $failedSteps += 'OpenCode install (install-opencode.ps1)' }
 }
 
 # ---- 7. verify ---------------------------------------------------------------------------------------------
@@ -180,6 +181,7 @@ if ($chosen -contains 'cursor') {
   Row 'Cursor: ~/.cursor/mcp.json has mcptoon' ((Test-Path "$HOME/.cursor/mcp.json") -and (Select-String -Path "$HOME/.cursor/mcp.json" -Pattern 'mcptoon' -Quiet)) ''
 }
 Row 'Services: Lightpanda browser (port 9222)' ([bool](Test-NetConnection 127.0.0.1 -Port 9222 -InformationLevel Quiet -WarningAction SilentlyContinue)) ''
+foreach ($f in $failedSteps) { Row "$f finished without errors" $false 'see the log above' }
 $rows | Format-Table -AutoSize | Out-String | Write-Host
 $bad = @($rows | Where-Object Result -eq 'FAIL')
 
