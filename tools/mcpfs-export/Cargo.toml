@@ -1,0 +1,13 @@
+[package]
+name = "mcpfs-export"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Portable (Windows/macOS/Linux) export of an MCP server through mcpfs-vfs, no FUSE"
+
+[dependencies]
+anyhow = "1"
+mcpfs-vfs = { path = "../vfs" }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
