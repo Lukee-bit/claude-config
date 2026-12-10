@@ -7,6 +7,7 @@
 # Most people should double-click Install.command instead: it installs the prerequisites and asks which harnesses to set up.
 set -euo pipefail
 cd "$(dirname "$0")"
+[ "$(uname -s)" = Darwin ] || { echo "install.sh supports macOS only (Windows: install.ps1). Linux is not supported."; exit 1; }
 DRY=0; TOOLS=1; HARNESSES=claude,cursor,opencode
 while [ $# -gt 0 ]; do case "$1" in
   --dry-run) DRY=1;; --no-tools) TOOLS=0;;
@@ -14,6 +15,7 @@ while [ $# -gt 0 ]; do case "$1" in
   *) echo "unknown flag $1"; exit 2;; esac; shift; done
 case ",$HARNESSES," in *,claude,*) WITH_CLAUDE=1;; *) WITH_CLAUDE=0;; esac
 STAMP=$(date +%Y%m%d)
+OD=""; [ $DRY -eq 1 ] && OD="--dry-run"
 run() { if [ $DRY -eq 1 ]; then echo "  would: $*"; else "$@"; fi; }
 say() { printf '\n== %s\n' "$*"; }
 
@@ -38,24 +40,29 @@ command -v claude >/dev/null || echo "note: 'claude' CLI not found; plugin steps
 
 if [ $TOOLS -eq 1 ]; then
   say "Homebrew packages"
-  run brew install rtk ollama node pnpm gh
+  run brew install rtk ollama node pnpm gh || echo "  warning: some Homebrew packages failed; re-run to retry"
+  # The model pull is the slowest step: start it now, keep installing, and wait for it at the end.
+  say "Ollama (server and model pull start now in the background; the install waits for them at the end)"
+  python3 ./bin/ollama-setup start $OD || true
   say "uv tools (pinned in tools/uv-tools.txt)"
   uv_spec() { # name -> name==ver from tools/uv-tools.txt (latest pin), else name
     local n="$1" ver
     ver=$(awk -v n="$n" '$1==n { v=$2; sub(/^v/,"",v); print v; exit }' tools/uv-tools.txt)
     if [ -n "$ver" ]; then echo "${n}==${ver}"; else echo "$n"; fi
   }
-  for t in jcodemunch-mcp mcp-obsidian mcptoon obsidian-wiki specify-cli; do run uv tool install --force "$(uv_spec "$t")" || true; done
+  for t in jcodemunch-mcp mcp-obsidian mcptoon specify-cli semgrep; do run uv tool install --force "$(uv_spec "$t")" || true; done
+  # claude/settings.json hardcodes obsidian-wiki's python3.12 site-packages path in its hooks.
+  run uv tool install --force -p 3.12 "$(uv_spec obsidian-wiki)" || true
   run uv tool install --force -p 3.13 "$(uv_spec serena-agent)" || true
   say "npm globals"
-  while read -r pkg; do [ -n "$pkg" ] && [ "${pkg%%@*}" != "npm" ] && run npm install -g "$pkg"; done < tools/npm-global.txt
+  while read -r pkg || [ -n "$pkg" ]; do
+    if [ -n "$pkg" ] && [ "${pkg%%@*}" != "npm" ]; then run npm install -g "$pkg" || echo "  warning: npm install -g $pkg failed; re-run to retry"; fi
+  done < tools/npm-global.txt
   say "lumen (single binary)"
   if ! command -v lumen >/dev/null; then
     case "$(uname -m)" in arm64) LU=arm64;; *) LU=amd64;; esac
     if [ $DRY -eq 1 ]; then echo "  would download lumen 0.0.42"; else mkdir -p "$HOME/.local/bin" && fetch "https://github.com/ory/lumen/releases/download/v0.0.42/lumen-0.0.42-darwin-$LU" "$HOME/.local/bin/lumen" && chmod +x "$HOME/.local/bin/lumen" && { xattr -d com.apple.quarantine "$HOME/.local/bin/lumen" 2>/dev/null || true; }; fi
   fi
-  say "Ollama models"
-  while read -r m; do [ -n "$m" ] && run ollama pull "$m"; done < tools/ollama-models.txt
 fi
 
 say "Claude Code config"
@@ -73,7 +80,9 @@ for ev, groups in list(s.get("hooks", {}).items()):
         g["hooks"] = [h for h in g.get("hooks", []) if not any(m in h.get("command", "") for m in own)]
     s["hooks"][ev] = [g for g in groups if g["hooks"]]
     if not s["hooks"][ev]: del s["hooks"][ev]
-json.dump(s, open(p, "w"), indent=2)
+# Claude Code must keep talking to Anthropic until the caveman proxy is up: the caveman step below sets the proxy URL once it listens.
+for k in ("ANTHROPIC_BASE_URL", "_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL"): s.get("env", {}).pop(k, None)
+json.dump(s, open(p + ".tmp", "w"), indent=2); os.replace(p + ".tmp", p)
 PY
 fi
 for f in claude/commands/* claude/hooks/*; do place "$f" "$HOME/.claude/${f#claude/}"; done
@@ -96,13 +105,14 @@ say "MCP servers in ~/.claude.json (mcptoon, caveman)"
 if [ $WITH_CLAUDE -eq 0 ]; then echo "  skipped: Claude Code is not in --harnesses"
 elif [ $DRY -eq 0 ]; then
 python3 - <<'PY'
-import json, os
+import json, os, shutil, time
 home = os.path.expanduser("~")
 p = os.path.join(home, ".claude.json")
 c = json.load(open(p)) if os.path.exists(p) else {}
+if os.path.exists(p): shutil.copy2(p, p + ".bak-" + time.strftime("%Y%m%d"))
 new = json.loads(open("claude/mcpServers.json").read().replace("__HOME__", home))
 c.setdefault("mcpServers", {}).update(new)
-json.dump(c, open(p, "w"), indent=2)
+json.dump(c, open(p + ".tmp", "w"), indent=2); os.replace(p + ".tmp", p)
 print("  merged:", ", ".join(new))
 PY
 else echo "  would merge claude/mcpServers.json into ~/.claude.json"; fi
@@ -120,14 +130,25 @@ if [ $DRY -eq 0 ] && [ ! -x "$HOME/.artcraft/bin/figcraft-cli" ]; then
   FT=$(mktemp -d); mkdir -p "$HOME/.artcraft/bin"
   FU=$(curl -fsSL https://api.github.com/repos/storytold/figcraft/releases/latest | python3 -c "import sys,json;print(next(a['browser_download_url'] for a in json.load(sys.stdin)['assets'] if a['name'].startswith('figcraft-cli-') and a['name'].endswith('macos-universal.zip')))") \
     && fetch "$FU" "$FT/figcraft-cli.zip" \
-    && unzip -oq "$FT"/figcraft-cli-*.zip -d "$FT" \
+    && unzip -oq "$FT/figcraft-cli.zip" -d "$FT" \
     && cp "$(find "$FT" -name figcraft-cli -type f | head -1)" "$HOME/.artcraft/bin/figcraft-cli" \
     && chmod 755 "$HOME/.artcraft/bin/figcraft-cli" && xattr -dr com.apple.quarantine "$HOME/.artcraft/bin/figcraft-cli" 2>/dev/null || true
   rm -rf "$FT"
 else echo "  would install figcraft-cli (latest release) to ~/.artcraft/bin (or already present)"; fi
 place launchd/io.lightpanda.serve.plist "$HOME/Library/LaunchAgents/io.lightpanda.serve.plist"
 # bootout first so a re-run reloads instead of failing on "already loaded"
-load_agent() { local pl="$HOME/Library/LaunchAgents/$1.plist"; [ $DRY -eq 1 ] && { echo "  would load $1"; return; }; launchctl bootout "gui/$(id -u)/$1" 2>/dev/null || true; launchctl bootstrap "gui/$(id -u)" "$pl" && echo "  loaded: $1"; }
+# bootstrap right after bootout can fail with "Input/output error": retry once, then warn instead of aborting the install
+load_agent() {
+  local pl="$HOME/Library/LaunchAgents/$1.plist" i
+  [ $DRY -eq 1 ] && { echo "  would load $1"; return 0; }
+  launchctl bootout "gui/$(id -u)/$1" 2>/dev/null || true
+  for i in 1 2; do
+    if launchctl bootstrap "gui/$(id -u)" "$pl" 2>/dev/null; then echo "  loaded: $1"; return 0; fi
+    sleep 2
+  done
+  echo "  warning: could not load $1; run: launchctl bootstrap gui/$(id -u) \"$pl\""
+  return 0
+}
 load_agent io.lightpanda.serve
 D="$HOME/Library/Application Support/Claude/claude_desktop_config.json"
 if [ $DRY -eq 0 ] && [ -f "$D" ]; then python3 - "$D" <<'PY'
@@ -144,15 +165,24 @@ while read -r name url rev; do
   if [ "$name" = Kwipu ]; then dir="$HOME/.claude-tools/Kwipu"; else dir="$HOME/.claude-tools/src/$name"; fi
   if [ -d "$dir" ]; then
     if [ "$name" = lukes-skills ]; then
-      if [ $DRY -eq 1 ]; then echo "  would update $name @ $rev"; else git -C "$dir" fetch -q origin 2>/dev/null; git -C "$dir" checkout -q "$rev"; fi
+      if [ $DRY -eq 1 ]; then echo "  would update $name @ $rev"
+      else
+        git -C "$dir" fetch -q origin 2>/dev/null || echo "  warning: could not fetch $name (offline?), using the local copy"
+        git -C "$dir" checkout -q "$rev" || echo "  warning: could not check out $name @ $rev"
+      fi
     else echo "  $name present"; fi
     continue
   fi
   if [ $DRY -eq 1 ]; then echo "  would clone $name @ $rev"; continue; fi
-  mkdir -p "$(dirname "$dir")" && git clone -q "$url" "$dir" && git -C "$dir" checkout -q "$rev"
+  mkdir -p "$(dirname "$dir")"
+  if git clone -q "$url" "$dir"; then git -C "$dir" checkout -q "$rev" || echo "  warning: could not check out $name @ $rev"
+  else echo "  warning: could not clone $name; re-run to retry"; fi
 done < tools/git-sources.txt
-if [ $DRY -eq 0 ] && [ -d "$HOME/.claude-tools/Kwipu" ] && [ ! -x "$HOME/.claude-tools/Kwipu/.venv/bin/python" ]; then
-  UV_LINK_MODE=copy uv venv "$HOME/.claude-tools/Kwipu/.venv" --python 3.13 && UV_LINK_MODE=copy uv pip install --python "$HOME/.claude-tools/Kwipu/.venv/bin/python" -r "$HOME/.claude-tools/Kwipu/requirements.txt"
+# The marker file (not the venv's python) says the dependencies finished, so a failed pip install is retried on re-run.
+KV="$HOME/.claude-tools/Kwipu/.venv"
+if [ $DRY -eq 0 ] && [ -d "$HOME/.claude-tools/Kwipu" ] && [ ! -f "$KV/.deps-ok" ]; then
+  if UV_LINK_MODE=copy uv venv "$KV" --python 3.13 --allow-existing && UV_LINK_MODE=copy uv pip install --python "$KV/bin/python" -r "$HOME/.claude-tools/Kwipu/requirements.txt"; then touch "$KV/.deps-ok"
+  else echo "  warning: Kwipu dependencies failed to install; re-run to retry"; fi
 fi
 say "agent-handoff (Luke's skills) with the mcptoon, obsidian and codegraph outputs on"
 AH="$HOME/.claude-tools/src/lukes-skills/plugins/agent-handoff/bin/agent_handoff.py"
@@ -171,7 +201,7 @@ elif [ -f "$AH" ]; then
 JSON
   place "$AHCFG" "$HOME/.config/agent-handoff/config.json"; rm -f "$AHCFG"
 elif [ -x "$HOME/.claude-tools/bin/agent-handoff" ]; then echo "  warning: lukes-skills clone missing, keeping the installed agent-handoff"
-else echo "  lukes-skills clone missing: agent-handoff cannot be installed"; exit 1; fi
+else echo "  warning: lukes-skills clone missing: agent-handoff not installed (re-run once the clone works)"; fi
 
 say "vault-bootstrap, ask and modularize (Luke's skills) with the Local REST API plugin setup on"
 LS="$HOME/.claude-tools/src/lukes-skills/plugins"
@@ -189,12 +219,12 @@ JSON
   place "$VBCFG" "$HOME/.config/vault-bootstrap/config.json"; rm -f "$VBCFG"
   for t in ask modularize; do place "$LS/$t/commands/$t.md" "$HOME/.claude/commands/$t.md"; done
 elif [ -x "$HOME/.claude-tools/bin/vault-bootstrap" ]; then echo "  warning: lukes-skills clone missing, keeping the installed vault-bootstrap"
-else echo "  lukes-skills clone missing: vault-bootstrap cannot be installed"; exit 1; fi
+else echo "  warning: lukes-skills clone missing: vault-bootstrap not installed (re-run once the clone works)"; fi
 
 say "Obsidian Local REST API plugin (copied into each vault by bin/vault-bootstrap)"
 PLG="$HOME/.claude-tools/obsidian-plugins/obsidian-local-rest-api"
 if [ $DRY -eq 0 ] && [ ! -f "$PLG/main.js" ]; then
-  mkdir -p "$PLG"; for a in main.js manifest.json styles.css; do fetch "https://github.com/coddingtonbear/obsidian-local-rest-api/releases/latest/download/$a" "$PLG/$a"; done
+  mkdir -p "$PLG"; for a in main.js manifest.json styles.css; do fetch "https://github.com/coddingtonbear/obsidian-local-rest-api/releases/latest/download/$a" "$PLG/$a" || echo "  warning: could not download $a; re-run to retry"; done
 else echo "  would download the plugin (or already present)"; fi
 say "Plugins"
 if command -v claude >/dev/null; then
@@ -230,10 +260,11 @@ say "Caveman proxy (launchd)"
 # Caveman records the proxy route it wired into each agent; the proxy must listen on exactly that route.
 CM=""; [ $WITH_CLAUDE -eq 1 ] && CM="claude"
 case ",$HARNESSES," in *,opencode,*) CM="${CM:+$CM,}opencode";; esac
-place launchd/com.caveman.proxy.plist "$HOME/Library/LaunchAgents/com.caveman.proxy.plist"
+wait_port() { local h="${1%%:*}" p="${1##*:}" i; for i in 1 2 3 4 5 6 7 8 9 10; do nc -z "$h" "$p" 2>/dev/null && return 0; sleep 1; done; return 1; }
 if [ -z "$CM" ]; then echo "  caveman: neither Claude Code nor OpenCode selected, skipped"
 elif [ $DRY -eq 1 ]; then echo "  would run caveman setup --yes --agents $CM and load the proxy on the route it records"
 elif command -v caveman >/dev/null; then
+  place launchd/com.caveman.proxy.plist "$HOME/Library/LaunchAgents/com.caveman.proxy.plist"
   caveman setup --yes --agents "$CM" || true
   ROUTE=$(python3 - "$CM" <<'PY'
 import json, os, sys
@@ -248,16 +279,21 @@ PY
   if [ -n "$ROUTE" ]; then
     PL="$HOME/Library/LaunchAgents/com.caveman.proxy.plist"
     sed -i '' "s#<string>127\.0\.0\.1:[0-9]*</string>#<string>$ROUTE</string>#" "$PL"
+    load_agent com.caveman.proxy
     if [ $WITH_CLAUDE -eq 1 ]; then
-      python3 - "$ROUTE" <<'PY'
+      # Point Claude Code at the proxy only once it answers; a dead proxy URL would block every request.
+      if wait_port "$ROUTE"; then
+        python3 - "$ROUTE" <<'PY'
 import json, os, sys
 p = os.path.expanduser("~/.claude/settings.json"); s = json.load(open(p))
-s.setdefault("env", {})["ANTHROPIC_BASE_URL"] = "http://%s/w/claude" % sys.argv[1]
-json.dump(s, open(p, "w"), indent=2)
+env = s.setdefault("env", {})
+env["ANTHROPIC_BASE_URL"] = "http://%s/w/claude" % sys.argv[1]
+env["_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL"] = "1"
+json.dump(s, open(p + ".tmp", "w"), indent=2); os.replace(p + ".tmp", p)
 PY
+        caveman doctor claude --fix || true
+      else echo "  warning: the caveman proxy is not listening on $ROUTE; Claude Code keeps talking to Anthropic directly. Re-run once it is up."; fi
     fi
-    load_agent com.caveman.proxy
-    [ $WITH_CLAUDE -eq 1 ] && { caveman doctor claude --fix || true; }
   fi
 else echo "  @caveman-ai/cli is missing: re-run the installer once its npm install has succeeded"; fi
 
@@ -284,6 +320,11 @@ PY
   run python3 ./bin/strip-direct-bili-mcp || true
 else
   echo "  billion-context missing: re-run once its npm install has succeeded"
+fi
+
+if [ $TOOLS -eq 1 ]; then
+  say "Ollama models (waiting for the background pull started earlier)"
+  python3 ./bin/ollama-setup wait $OD || true
 fi
 
 mkdir -p "$HOME/.claude-tools"
