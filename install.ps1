@@ -308,7 +308,7 @@ if ($DryRun) {
   Write-Host '  billion-context missing: re-run once its npm install has succeeded'
 }
 
-if (-not $NoTools) {
+if (-not $NoTools -and -not $env:CLAUDE_CONFIG_DEFER_OLLAMA_WAIT) {   # setup/setup.ps1 waits once at the very end instead
   Say 'Ollama models (waiting for the background pull started earlier)'
   python bin/ollama-setup wait @od
 }

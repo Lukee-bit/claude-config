@@ -322,7 +322,7 @@ else
   echo "  billion-context missing: re-run once its npm install has succeeded"
 fi
 
-if [ $TOOLS -eq 1 ]; then
+if [ $TOOLS -eq 1 ] && [ -z "${CLAUDE_CONFIG_DEFER_OLLAMA_WAIT:-}" ]; then   # setup/setup.sh waits once at the very end instead
   say "Ollama models (waiting for the background pull started earlier)"
   python3 ./bin/ollama-setup wait $OD || true
 fi

@@ -144,7 +144,10 @@ $csv = $chosen -join ','
 $failedSteps = @()   # a failed step must not stop the other harnesses; it becomes a FAIL row below
 $flags = @(); if ($DryRun) { $flags += '-DryRun' }; if ($NoTools) { $flags += '-NoTools' }
 Say 'Base install (tools, MCP gateway, skills, plugins, services)'
+# The base installer starts the Ollama pull; this script waits for it once, after every harness is set up.
+$env:CLAUDE_CONFIG_DEFER_OLLAMA_WAIT = '1'
 & pwsh -NoProfile -ExecutionPolicy Bypass -File "$Root/install.ps1" -Harnesses $csv @flags
+Remove-Item Env:CLAUDE_CONFIG_DEFER_OLLAMA_WAIT -ErrorAction SilentlyContinue
 if ($LASTEXITCODE) { Write-Host "  warning: install.ps1 exited with $LASTEXITCODE; continuing with the other harnesses. The log is $Log" -ForegroundColor Yellow; $failedSteps += 'Base install (install.ps1)' }
 Sync-Path
 if ($chosen -contains 'cursor') {
@@ -157,6 +160,8 @@ if ($chosen -contains 'opencode') {
   & pwsh -NoProfile -ExecutionPolicy Bypass -File "$Root/install-opencode.ps1" @flags
   if ($LASTEXITCODE) { Write-Host "  warning: install-opencode.ps1 exited with $LASTEXITCODE; continuing." -ForegroundColor Yellow; $failedSteps += 'OpenCode install (install-opencode.ps1)' }
 }
+
+if (-not $NoTools -and -not $DryRun) { Say 'Ollama models (waiting for the background pull started by the base install)'; python "$Root/bin/ollama-setup" wait }
 
 # ---- 7. verify ---------------------------------------------------------------------------------------------
 $rows = @()
@@ -181,6 +186,12 @@ if ($chosen -contains 'cursor') {
   Row 'Cursor: ~/.cursor/mcp.json has mcptoon' ((Test-Path "$HOME/.cursor/mcp.json") -and (Select-String -Path "$HOME/.cursor/mcp.json" -Pattern 'mcptoon' -Quiet)) ''
 }
 Row 'Services: Lightpanda browser (port 9222)' ([bool](Test-NetConnection 127.0.0.1 -Port 9222 -InformationLevel Quiet -WarningAction SilentlyContinue)) ''
+$ollamaStatus = "$HOME/.claude-tools/ollama/pull.status"
+if (-not $NoTools -and (Test-Path $ollamaStatus)) {
+  # Advisory: a missing model never fails the setup; the exact pull commands were printed above.
+  $os = (Get-Content $ollamaStatus -Raw).Trim()
+  if ($os -eq 'ok') { Row 'Ollama models present' $true '' } else { $script:rows += [pscustomobject]@{ Check = 'Ollama models present'; Result = 'WARN'; Detail = "$os (commands printed above)" } }
+}
 foreach ($f in $failedSteps) { Row "$f finished without errors" $false 'see the log above' }
 $rows | Format-Table -AutoSize | Out-String | Write-Host
 $bad = @($rows | Where-Object Result -eq 'FAIL')

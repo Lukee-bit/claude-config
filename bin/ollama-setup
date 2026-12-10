@@ -148,7 +148,8 @@ def start(a):
 def worker(a):
     for m in a.todo:
         print("pulling", m, flush=True)
-        if subprocess.run([a.exe, "pull", m]).returncode != 0:
+        # NO_WINDOW on Windows: a console child of this console-less worker would otherwise open a window whose closing kills the pull.
+        if subprocess.run([a.exe, "pull", m], creationflags=0x08000000 if WIN else 0).returncode != 0:
             set_status("failed:" + m)
             return
     set_status("ok")
