@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-10 Six new tools: fast-anything, rune, mcpfs, CLI-Anything hub, 100x, icm-architect
+- MCP servers behind mcptoon: 19 to 21 (`fast-anything`, `rune` via `bin/rune-mcp`). The gateway keeps schemas out of context.
+- Installed from pins: `@el4cteo/fast-anything` (npm), `cli-anything-hub` (uv; `CLI_HUB_NO_ANALYTICS=1` set in Claude env), `100x` CLI (npm from a pinned clone, needs Node 22+; the installer never runs `100x install`), `rune` (cargo, `tools/cargo-git.txt`, only if Rust is present).
+- mcpfs: upstream mounts via FUSE (Linux only), so `tools/mcpfs-export` exports the same tree as real files on Windows and macOS. Built only if cargo exists; `.github/workflows/mcpfs.yml` tests it on all three OSes.
+- Skills vendored from upstream: 100x (13), cli-hub-meta-skill, fast-anything, icm-architect. Local: `rune-ui`, `mcpfs-export`.
+- `update-stack-tools` also pins cargo git sources.
+
 ## 2026-12-10 Installer hardening, background Ollama pull, daily updater that survives upstream failures
 - Claude Code no longer ships a baked-in `ANTHROPIC_BASE_URL`. The installers set it only after the caveman proxy answers its port, so a failed proxy cannot block every request.
 - Ollama: the server and model pull start first in the background (`bin/ollama-setup`) and the installer waits for them at the end; nothing aborts if Ollama is slow or missing.

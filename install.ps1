@@ -14,7 +14,7 @@ $Stamp = Get-Date -Format yyyyMMdd
 $Home_ = ($HOME -replace '\\', '/')
 $Tmp = Join-Path ([IO.Path]::GetTempPath()) "claude-config-render"
 New-Item -ItemType Directory -Force $Tmp | Out-Null
-$od =if ($DryRun) { @('--dry-run') } else { @() }
+$od = @(if ($DryRun) { '--dry-run' })
 
 function Say($m) { Write-Host "`n== $m" }
 function Run([scriptblock]$b, $what) { if ($DryRun) { Write-Host "  would: $what" } else { & $b } }
@@ -68,8 +68,10 @@ if (-not $NoTools) {
     if ($parts.Count -ge 2) { $uvPin[$parts[0]] = ($parts[1] -replace '^v', '') }
   }
   function Uv-Spec([string]$Name) { if ($uvPin.ContainsKey($Name)) { "$Name==$($uvPin[$Name])" } else { $Name } }
-  foreach ($t in 'jcodemunch-mcp', 'mcp-obsidian', 'mcptoon', 'obsidian-wiki', 'specify-cli', 'semgrep') {
+  foreach ($t in 'jcodemunch-mcp', 'mcp-obsidian', 'mcptoon', 'obsidian-wiki', 'specify-cli', 'semgrep', 'cli-anything-hub') {
     $spec = Uv-Spec $t
+    # A running tool (the mcptoon gateway) locks its own files: reinstalling it mid-session breaks it. Skip when the pin is already there.
+    if ($uvPin.ContainsKey($t) -and ((uv tool list 2>$null) -match "^$([regex]::Escape($t)) v$([regex]::Escape($uvPin[$t]))\s*$")) { Write-Host "  present: $spec"; continue }
     Run { uv tool install --force $spec } "uv tool install $spec"; Warn-Exit "uv tool install $spec"
   }
   $serena = Uv-Spec serena-agent
@@ -147,11 +149,40 @@ foreach ($l in Lines tools/git-sources.txt) {
   $name, $url, $rev = $l -split '\s+'
   $dir = if ($name -eq 'Kwipu') { "$HOME/.claude-tools/Kwipu" } else { "$HOME/.claude-tools/src/$name" }
   if (Test-Path $dir) {
-    if ($name -eq 'lukes-skills') { Soft { git -C $dir fetch -q origin 2>$null; git -C $dir checkout -q $rev } "update $name @ $rev" } else { Write-Host "  $name present" }
+    if ($name -in 'lukes-skills', '100x-engineer-skill', 'mcpfs') { Soft { git -C $dir fetch -q origin 2>$null; git -C $dir checkout -q $rev } "update $name @ $rev" } else { Write-Host "  $name present" }
     continue
   }
   Soft { New-Item -ItemType Directory -Force (Split-Path $dir) | Out-Null; git clone $url $dir; git -C $dir checkout $rev } "clone $name @ $rev"
 }
+# 100x CLI: global npm link to the pinned clone. Never run `100x install`: it writes ~/.agents/skills, ~/.100x and ~/.local/bin.
+$x100 = "$HOME/.claude-tools/src/100x-engineer-skill"
+if ($DryRun) { Write-Host "  would: npm install -g $x100 (needs Node >= 22)" }
+elseif (Test-Path $x100) {
+  $nodeMajor = 0; try { $nodeMajor = [int](node -p 'process.versions.node.split(".")[0]') } catch {}
+  if ($nodeMajor -ge 22) { Soft { npm install -g $x100 } "npm install -g 100x" } else { Write-Host '  skipped 100x CLI: needs Node >= 22' }
+}
+Say 'cargo git tools (tools/cargo-git.txt; skipped without Rust)'
+if (Get-Command cargo -ErrorAction SilentlyContinue) {
+  foreach ($l in Lines tools/cargo-git.txt) {
+    $name, $url, $rev, $crate = $l -split '\s+'
+    if ($DryRun) { Write-Host "  would: cargo install $name @ $rev"; continue }
+    $have = Get-Command $name -ErrorAction SilentlyContinue
+    if ($have -and ((& $name --version 2>$null) -match $rev.Substring(0, 12))) { Write-Host "  $name present @ $($rev.Substring(0,12))"; continue }
+    Soft { cargo install --git $url --rev $rev $crate --locked } "cargo install $name @ $rev"
+  }
+  # mcpfs: upstream mounts through FUSE (Linux only); our overlay crate exports the same tree as plain files everywhere.
+  $mcpfs = "$HOME/.claude-tools/src/mcpfs"
+  if ($DryRun) { Write-Host '  would: build mcpfs-export from tools/mcpfs-export' }
+  elseif (Test-Path $mcpfs) {
+    Soft {
+      if (Test-Path "$mcpfs/mcpfs-export") { Remove-Item -Recurse -Force "$mcpfs/mcpfs-export" }
+      Copy-Item -Recurse tools/mcpfs-export "$mcpfs/mcpfs-export"
+      $ct = Get-Content "$mcpfs/Cargo.toml" -Raw
+      if ($ct -notmatch '"mcpfs-export"') { Set-Content "$mcpfs/Cargo.toml" ($ct -replace 'members = \[', 'members = ["mcpfs-export", ') -NoNewline }
+      Push-Location $mcpfs; try { cargo install --path mcpfs-export; if ($LASTEXITCODE -ne 0) { throw 'cargo install failed' } } finally { Pop-Location }
+    } 'build mcpfs-export'
+  }
+} else { Write-Host '  cargo not found: rune and mcpfs skipped (install Rust via https://rustup.rs to enable)' }
 if (-not $DryRun) {
   $kw = "$HOME/.claude-tools/Kwipu"
   # The marker file (not the venv's python) says the dependencies finished, so a failed install is retried on re-run.

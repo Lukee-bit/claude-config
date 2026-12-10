@@ -11,7 +11,8 @@
     "billion-context",
     "context-mode",
     "npm",
-    "ui-ux-pro-max-cli"
+    "ui-ux-pro-max-cli",
+    "@el4cteo/fast-anything"
   ],
   "npm_windows_overrides": [
     "context-mode",
@@ -27,7 +28,8 @@
     "scancode-toolkit",
     "semgrep",
     "serena-agent",
-    "specify-cli"
+    "specify-cli",
+    "cli-anything-hub"
   ],
   "brew": [
     "gh",
@@ -45,6 +47,16 @@
     {
       "name": "lukes-skills",
       "repo": "Lukee-bit/lukes-skills",
+      "ref": "HEAD"
+    },
+    {
+      "name": "100x-engineer-skill",
+      "repo": "DeadInternetStudios/100x-engineer-skill",
+      "ref": "HEAD"
+    },
+    {
+      "name": "mcpfs",
+      "repo": "openai/mcpfs",
       "ref": "HEAD"
     }
   ],
@@ -350,6 +362,87 @@
       "name": "wiki-query",
       "repo": "Ar9av/obsidian-wiki",
       "path": "skills/wiki-query"
+    },
+    {
+      "name": "100x",
+      "repo": "DeadInternetStudios/100x-engineer-skill",
+      "path": "skills/100x"
+    },
+    {
+      "name": "100x-adhd",
+      "repo": "DeadInternetStudios/100x-engineer-skill",
+      "path": "skills/100x-adhd"
+    },
+    {
+      "name": "100x-bakeoff",
+      "repo": "DeadInternetStudios/100x-engineer-skill",
+      "path": "skills/100x-bakeoff"
+    },
+    {
+      "name": "100x-continue",
+      "repo": "DeadInternetStudios/100x-engineer-skill",
+      "path": "skills/100x-continue"
+    },
+    {
+      "name": "100x-grind",
+      "repo": "DeadInternetStudios/100x-engineer-skill",
+      "path": "skills/100x-grind"
+    },
+    {
+      "name": "100x-judge",
+      "repo": "DeadInternetStudios/100x-engineer-skill",
+      "path": "skills/100x-judge"
+    },
+    {
+      "name": "100x-mockup",
+      "repo": "DeadInternetStudios/100x-engineer-skill",
+      "path": "skills/100x-mockup"
+    },
+    {
+      "name": "100x-overnight",
+      "repo": "DeadInternetStudios/100x-engineer-skill",
+      "path": "skills/100x-overnight"
+    },
+    {
+      "name": "100x-report",
+      "repo": "DeadInternetStudios/100x-engineer-skill",
+      "path": "skills/100x-report"
+    },
+    {
+      "name": "100x-setup",
+      "repo": "DeadInternetStudios/100x-engineer-skill",
+      "path": "skills/100x-setup"
+    },
+    {
+      "name": "100x-solo",
+      "repo": "DeadInternetStudios/100x-engineer-skill",
+      "path": "skills/100x-solo"
+    },
+    {
+      "name": "100x-status",
+      "repo": "DeadInternetStudios/100x-engineer-skill",
+      "path": "skills/100x-status"
+    },
+    {
+      "name": "100x-wrapup",
+      "repo": "DeadInternetStudios/100x-engineer-skill",
+      "path": "skills/100x-wrapup"
+    },
+    {
+      "name": "fast-anything",
+      "repo": "EL4CTEO/fast-anything",
+      "path": "skills/fast-anything"
+    },
+    {
+      "name": "cli-hub-meta-skill",
+      "repo": "HKUDS/CLI-Anything",
+      "path": "cli-hub-meta-skill"
+    },
+    {
+      "name": "icm-architect",
+      "repo": "RinDig/icm-architect",
+      "path": ".",
+      "root_is_skill": true
     }
   ],
   "skills_local_only": [
@@ -357,6 +450,16 @@
     "google-maps-scraper",
     "orca-cli",
     "orca-computer-use",
-    "orchestration"
+    "orchestration",
+    "rune-ui",
+    "mcpfs-export"
+  ],
+  "cargo_git": [
+    {
+      "name": "rune",
+      "repo": "anomalyco/rune",
+      "ref": "HEAD",
+      "crate": "rune-cli"
+    }
   ]
 }

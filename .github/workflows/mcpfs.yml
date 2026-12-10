@@ -1,0 +1,46 @@
+name: mcpfs-export
+
+# Builds the overlay crate against the pinned openai/mcpfs and exports the upstream fixture MCP server on each OS.
+on:
+  push:
+    paths: ['tools/mcpfs-export/**', 'tools/git-sources.txt', '.github/workflows/mcpfs.yml']
+  pull_request:
+    paths: ['tools/mcpfs-export/**', 'tools/git-sources.txt', '.github/workflows/mcpfs.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Clone pinned mcpfs and add the overlay
+        shell: bash
+        run: |
+          read -r _ url rev < <(grep '^mcpfs ' tools/git-sources.txt)
+          git clone "$url" ../mcpfs
+          git -C ../mcpfs checkout "$rev"
+          cp -R tools/mcpfs-export ../mcpfs/mcpfs-export
+          sed -i.bak 's/members = \[/members = ["mcpfs-export", /' ../mcpfs/Cargo.toml
+      - name: Build
+        shell: bash
+        run: cd ../mcpfs && cargo build -p mcpfs-export
+      - name: Export the fixture server and call a tool
+        shell: bash
+        run: |
+          cd ../mcpfs
+          out="$RUNNER_TEMP/out"; mkdir -p "$out"
+          ./target/debug/mcpfs-export export stdio:// "$out" -- python tests/mcp_server.py
+          test -f "$out/skills/org/demo/SKILL.md"
+          result=$(bash "$out/tools/do_stuff" --foo 7)
+          echo "$result"
+          test "$result" = '{"foo":7}'

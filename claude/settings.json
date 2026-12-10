@@ -1,6 +1,7 @@
 {
   "env": {
-    "ENABLE_TOOL_SEARCH": "true"
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLI_HUB_NO_ANALYTICS": "1"
   },
   "permissions": {
     "allow": [

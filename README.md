@@ -10,7 +10,7 @@ It started on 2026-11-01 as a portable snapshot of one Claude Code setup: the ho
 
 - **One double-click.** `Install.cmd` (Windows) or `Install.command` (macOS) detects your OS and which harnesses are on the machine, installs what is missing, configures the ones you pick (default: all) and ends with a PASS/FAIL report and a log. Re-running is safe: nothing is duplicated and replaced files are kept as `*.bak-YYYYMMDD`.
 - **Three harnesses, one source.** `claude/`, `mcptoon/`, `skills/`, `bin/` and `tools/` define every tool, hook, server and skill once. `windows/render.py`, `cursor/render.py` and `opencode/render.py` turn them into each harness's own config. Remove a tool from the source and it is gone everywhere.
-- **Cheaper every turn.** RTK shrinks command output, the Caveman proxy and style shrink requests and replies, billion-context (bili) compresses long-session context, context-mode keeps raw data out of the conversation, and the mcptoon gateway puts 19 MCP servers behind a handful of gateway tools. Skills load on demand from a catalog instead of being described every session.
+- **Cheaper every turn.** RTK shrinks command output, the Caveman proxy and style shrink requests and replies, billion-context (bili) compresses long-session context, context-mode keeps raw data out of the conversation, and the mcptoon gateway puts 21 MCP servers behind a handful of gateway tools. Skills load on demand from a catalog instead of being described every session.
 - **Agents that remember.** `.agent/handoff.md`, `.agent/memory/` and the obsidian-wiki hooks record where work stopped and which rules bind the project. Any harness can pick it up, and every project becomes an Obsidian vault.
 - **One owner per job.** Each task (searching code, finding callers, reading docs, browsing, memory) has exactly one designated tool, so tools do not fight. The table is below.
 - **Guarded by default.** The guard-pack hooks block piped remote scripts, `--no-verify`, secret reads and force pushes. Semgrep runs locally with no account. Browsing goes through Lightpanda first. `export.py` scans for secrets before anything is committed.
@@ -60,7 +60,7 @@ The base installer (`install.ps1` / `install.sh`) owns the shared stack; the Cur
 | Shrink requests and replies | Caveman (plugin, CLI, local proxy on `127.0.0.1:8788`, caveman-blocks) | compresses input and output, terse style |
 | Keep raw data out of context | context-mode (plugin) | sandboxed execution plus search index |
 | Long-session context compression | billion-context (bili) | Claude nests through caveman; OpenCode native plugin; Cursor gets tools via mcptoon |
-| Hide tool schemas | mcptoon | one gateway in front of 19 MCP servers (bili folded in; schemas stay compressed) |
+| Hide tool schemas | mcptoon | one gateway in front of 21 MCP servers (bili folded in; schemas stay compressed) |
 | Project memory and handoff | agent-handoff ([Luke's skills](https://github.com/Lukee-bit/lukes-skills)) | writes `.agent/` and a managed block in `AGENTS.md` on session start, logs edits, writes a summary at session end |
 | Obsidian vault in every project | vault-bootstrap ([Luke's skills](https://github.com/Lukee-bit/lukes-skills)), Obsidian plugin, obsidian-wiki, mcp-obsidian | creates `.obsidian/`, `Home.md`, registers the vault |
 | Code lookup | jCodeMunch (symbols), lumen (semantic search), codegraph (graph), fallow (static analysis) | all via mcptoon |

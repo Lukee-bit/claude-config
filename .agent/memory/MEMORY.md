@@ -10,3 +10,4 @@ _(one line per memory file: `- [Title](file.md) - hook`)_
 - [Vault scope is claude-config only](vault-scope-claude-config-only.md) - never commit other projects' notes to this public repo; _raw/ _meta/ are gitignored and allowlisted
 - [Billion-context is repo-wide via mcptoon](billion-context-mcptoon.md) - bili MCP folded into mcptoon for Claude/Cursor/OpenCode; Claude nests through caveman
 
+- [New tools install rules](new-tools-install-rules.md) - never run `100x install`; cli-hub telemetry off; rune/mcpfs-export are cargo-gated
