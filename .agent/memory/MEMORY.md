@@ -7,5 +7,6 @@ _(one line per memory file: `- [Title](file.md) - hook`)_
 - [Folded skills list](folded-skills-list.md) - tools/folded-skills.txt names the user skills that are name-only natively and resolved through the mcptoon catalog
 - [Stack tools auto-update](stack-tools-auto-update.md) - pins and skills refresh from tools/stack-sources.json via bin/update-stack-tools and the daily workflow
 
+- [Vault scope is claude-config only](vault-scope-claude-config-only.md) - never commit other projects' notes to this public repo; _raw/ _meta/ are gitignored and allowlisted
 - [Billion-context is repo-wide via mcptoon](billion-context-mcptoon.md) - bili MCP folded into mcptoon for Claude/Cursor/OpenCode; Claude nests through caveman
 

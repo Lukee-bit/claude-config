@@ -6,6 +6,11 @@
 node_modules/
 __pycache__/
 *.pyc
+# Vault capture from other projects must never be auto-staged here. Notes that belong to this repo
+# are tracked and listed in .agent/vault-allowlist.txt (add with `git add -f`).
+_raw/
+_meta/
+hot.md
 # >>> agent-handoff (managed)
 .env
 .DS_Store

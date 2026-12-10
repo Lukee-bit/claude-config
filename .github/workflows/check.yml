@@ -22,3 +22,11 @@ jobs:
           test -f tools/brew.txt
           test -f tools/git-sources.txt
           test -f .github/workflows/update-stack-tools.yml
+      - name: Vault notes must be allowlisted (this repo is public)
+        run: |
+          extra=$(git ls-files _raw _meta | grep -vxFf .agent/vault-allowlist.txt || true)
+          if [ -n "$extra" ]; then
+            echo "Tracked vault files not in .agent/vault-allowlist.txt (other-project notes must not be committed):"
+            echo "$extra"
+            exit 1
+          fi
