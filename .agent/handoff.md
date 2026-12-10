@@ -2,16 +2,18 @@
 
 <!-- handoff:narrative:begin -->
 ## Where I stopped
-- Integrated billion-context (bili) repo-wide: npm pin, mcptoon fold (`bin/bili-mcp`), Claude nest via caveman, OpenCode native plugin, Cursor via mcptoon. Claude defaults: `model: opusplan`, `advisorModel: opus`.
-- Branch `feat/billion-context` ready to ship (PR → main → comet sync).
+- billion-context (bili) shipped repo-wide (PR #30 on main, comet synced). Claude: nested bili URL through caveman, `model: opusplan`, `advisorModel: opus`, no direct bili MCP, mcptoon has bili.
+- mcptoon venv was once empty after a locked uv reinstall; repaired by installing mcptoon==0.8.41 into the existing venv.
+- Repo cleaned 2026-12-10: local reset to origin/main, Orca worktree removed, all merged feature branches deleted. Only `main` and `comet` remain (plus workflow branches if re-created by sync).
 
 ## Next steps
-1. Merge PR; run `config-sync apply --harnesses claude` (or full apply) on this machine and restart Claude Code.
-2. Optionally refresh Cursor/OpenCode the same way so they pick up the new mcptoon `bili` server.
-3. Verify: `mcptoon doctor`; Claude settings show bili-wrapped `ANTHROPIC_BASE_URL`; no direct `mcpServers.bili` in `~/.claude.json`.
+1. Fully quit/reopen Claude Code so SessionStart brings up the bili lane on 18787.
+2. Optionally refresh Cursor/OpenCode with config-sync so they pick up mcptoon bili / the OpenCode native plugin.
+3. `mcptoon doctor` may flag bili until a lane is running; expected offline.
+4. Do not commit machine-specific rewrites of `.agent/mcp-servers.json` (absolute Windows paths, `npx.cmd`); it is the portable export.
 
 ## Open decisions
-- Cursor IDE model traffic is not auto-nested through bili (subscription channel); only MCP tools via gateway unless Override Base URL is set by hand.
+- Cursor IDE model traffic stays on the Cursor channel (MCP tools via gateway unless Override Base URL is set by hand).
 <!-- handoff:narrative:end -->
 
 <!-- handoff:auto:begin -->
