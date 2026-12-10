@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 title claude-config setup
 rem Downloaded ZIPs are marked "from the internet"; clear the mark so PowerShell will run the scripts.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -LiteralPath %~dp0 -Recurse -File | Unblock-File" >nul 2>&1
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -LiteralPath '%~dp0.' -Recurse -File | Unblock-File" >nul 2>&1
 where pwsh >nul 2>&1
 if errorlevel 1 (
   echo Installing PowerShell 7 ...

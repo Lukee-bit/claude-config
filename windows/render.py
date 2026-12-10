@@ -41,15 +41,18 @@ def hook_command(cmd: str, home: str) -> str:
     cmd = cmd.replace(f"{h}/.local/share/uv/tools", f"{h}/{UV_TOOLS_WIN}")
     cmd = re.sub(rf"({re.escape(h)}/{UV_TOOLS_WIN}/[^/]+)/bin\b", r"\1/Scripts", cmd)
     cmd = re.sub(r"/lib/python[\d.]+/site-packages", "/Lib/site-packages", cmd)
-    first = cmd.split(" ", 1)[0].strip("\"'")
-    rest = cmd[len(cmd.split(" ", 1)[0]):]
+    # Git Bash splits PATH on ':', so a drive-letter entry (C:/...) has to be written as /c/...
+    cmd = re.sub(r'PATH="([A-Za-z]):/([^"]*):\$PATH"', lambda m: f'PATH="/{m[1].lower()}/{m[2]}:$PATH"', cmd)
+    # Match the script path by its known prefix, not by splitting on the first space: the home folder may contain spaces.
+    m = re.match(rf"""^["']?({re.escape(h)}/(?:\.local/bin|\.claude-tools/bin|\.claude/hooks)/[^"' ]+)["']?(.*)$""", cmd, re.S)
+    if not m:
+        return cmd
+    first, rest = m.groups()
     base = first.rsplit("/", 1)[-1]
-    if first.startswith(f"{h}/.local/bin/") and "." not in base:
-        return f"{first}.exe{rest}"
-    if first.startswith(f"{h}/.claude-tools/bin/") or first.startswith(f"{h}/.claude/hooks/"):
-        interp = INTERPRETER.get(base) or ("node" if base.endswith((".mjs", ".js")) else "bash")
-        return f'{interp} "{first}"{rest}'
-    return cmd
+    if first.startswith(f"{h}/.local/bin/"):
+        return f'"{first}.exe"{rest}' if "." not in base else cmd
+    interp = INTERPRETER.get(base) or ("node" if base.endswith((".mjs", ".js")) else "bash")
+    return f'{interp} "{first}"{rest}'
 
 
 def render_settings(args):
@@ -88,7 +91,8 @@ def win_command(cmd, home: str, bash: str):
     elif head.startswith(HOMEBREW_BIN):
         name = head[len(HOMEBREW_BIN):]
         cmd[0] = f"{name}.cmd"
-        return cmd, EXTRA_ARGS.get(name)
+        # The template may already carry the argument (context-mode: ["...", "server"]); never add it twice.
+        return cmd, [a for a in EXTRA_ARGS.get(name, []) if a not in cmd] or None
     elif (head.startswith(f"{h}/.local/bin/") or head.startswith(f"{h}/.artcraft/bin/")) and "." not in head.rsplit("/", 1)[-1]:
         cmd[0] = head + ".exe"
     return cmd, None

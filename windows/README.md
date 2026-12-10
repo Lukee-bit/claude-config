@@ -37,3 +37,5 @@ Optional surfaces after the base install: **Cursor** — `pwsh ./install-cursor.
 - **Lightpanda** has no official Windows build; the installer uses the unsigned community port `qidiai/lightpanda-windows-port` (portable-v0.2.5). Review it before trusting it.
 - **obsidian-wiki** timezone stays UTC unless `tzdata` is added to its uv tool.
 - Version drift: this port was verified with context-mode 2.2.0, @caveman-ai/cli 4.1.0 and openspec 2.0.0 (see `windows/tools/npm-overrides.txt`); `tools/npm-global.txt` still pins the macOS snapshot.
+
+- **Background Ollama pull:** install.ps1 starts Ollama and the model pull first, in the background, and waits for it at the end (in/ollama-setup; log in ~/.claude-tools/ollama/pull.log). If it fails or the disk is short, the install still completes and prints the ollama pull commands to run later.

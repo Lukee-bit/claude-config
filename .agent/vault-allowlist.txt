@@ -1,0 +1,6 @@
+_meta/todos.md
+_raw/2026-11-15-claude-config-sync-gotchas.md
+_raw/2026-11-16-claude-code-mcp-allow-rules.md
+_raw/2026-11-16-claude-config-purge-guard-gotchas.md
+_raw/2026-11-17-context-mode-stale-hook-paths-after-upgrade.md
+_raw/2026-11-21-sync-comet-changelog-union-merge.md

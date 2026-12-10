@@ -129,16 +129,26 @@ done
 CSV="$(echo $CHOSEN | tr ' ' ',')"
 FLAGS=(); [ $DRY -eq 1 ] && FLAGS+=(--dry-run); [ $NOTOOLS -eq 1 ] && FLAGS+=(--no-tools)
 say "Base install (tools, MCP gateway, skills, plugins, services)"
-bash ./install.sh --harnesses "$CSV" ${FLAGS[@]+"${FLAGS[@]}"} || { echo "install.sh failed. The log is $LOG"; exit 1; }
+FAILED_STEPS=()   # a failed step must not stop the other harnesses; it becomes a FAIL row below
+# The base installer starts the Ollama pull; this script waits for it once, after every harness is set up.
+CLAUDE_CONFIG_DEFER_OLLAMA_WAIT=1 bash ./install.sh --harnesses "$CSV" ${FLAGS[@]+"${FLAGS[@]}"} || { echo "  warning: install.sh failed; continuing with the other harnesses. The log is $LOG"; FAILED_STEPS+=("Base install (install.sh)"); }
 hash -r; export PATH="$HOME/.local/bin:$HOME/.caveman/bin:$PATH"
-case " $CHOSEN " in *" cursor "*) say "Cursor"; bash ./install-cursor.sh ${FLAGS[@]+"${FLAGS[@]}"} || { echo "install-cursor.sh failed"; exit 1; };; esac
-case " $CHOSEN " in *" opencode "*) say "OpenCode"; bash ./install-opencode.sh ${FLAGS[@]+"${FLAGS[@]}"} || { echo "install-opencode.sh failed"; exit 1; };; esac
+case " $CHOSEN " in *" cursor "*) say "Cursor"; bash ./install-cursor.sh ${FLAGS[@]+"${FLAGS[@]}"} || { echo "  warning: install-cursor.sh failed; continuing."; FAILED_STEPS+=("Cursor install (install-cursor.sh)"); };; esac
+case " $CHOSEN " in *" opencode "*) say "OpenCode"; bash ./install-opencode.sh ${FLAGS[@]+"${FLAGS[@]}"} || { echo "  warning: install-opencode.sh failed; continuing."; FAILED_STEPS+=("OpenCode install (install-opencode.sh)"); };; esac
 [ $DRY -eq 1 ] && { echo; echo "Dry run finished. Nothing was changed."; exit 0; }
+
+if [ $NOTOOLS -eq 0 ]; then say "Ollama models (waiting for the background pull started by the base install)"; python3 ./bin/ollama-setup wait || true; fi
 
 # ---- 7. verify
 say "Verifying"
 FAILS=0
 row() { if [ "$2" = 1 ]; then printf '  PASS  %s\n' "$1"; else printf '  FAIL  %s\n' "$1"; FAILS=$((FAILS+1)); fi; }
+for ((i = 0; i < ${#FAILED_STEPS[@]}; i++)); do row "${FAILED_STEPS[$i]} finished without errors" 0; done
+# Ollama is advisory: a missing model never fails the setup, the exact pull commands were printed above.
+OLLAMA_ST="$(cat "$HOME/.claude-tools/ollama/pull.status" 2>/dev/null || true)"
+if [ $NOTOOLS -eq 0 ] && [ -n "$OLLAMA_ST" ]; then
+  if [ "$OLLAMA_ST" = ok ]; then row "Ollama models present" 1; else printf '  WARN  Ollama models present (%s; commands printed above)\n' "$OLLAMA_ST"; fi
+fi
 if have mcptoon; then mcptoon doctor 2>&1 | grep -q ', 0 issue' && row "mcptoon gateway (doctor)" 1 || row "mcptoon gateway (doctor)" 0; else row "mcptoon gateway (doctor)" 0; fi
 case " $CHOSEN " in *" claude "*)
   O="$(claude mcp list 2>&1)"

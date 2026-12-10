@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-10 Installer hardening, background Ollama pull, daily updater that survives upstream failures
+- Claude Code no longer ships a baked-in `ANTHROPIC_BASE_URL`. The installers set it only after the caveman proxy answers its port, so a failed proxy cannot block every request.
+- Ollama: the server and model pull start first in the background (`bin/ollama-setup`) and the installer waits for them at the end; nothing aborts if Ollama is slow or missing.
+- macOS: no fatal abort on launchctl, git, npm or download errors; semgrep installed; obsidian-wiki pinned to Python 3.12 (matches its hook paths); Kwipu dependency retry; figcraft unzip fixed; `bili-mcp`, `strip-direct-bili-mcp` and `Update.command` executable. Linux exits early with a clear message (macOS and Windows only).
+- Windows: Git Bash found from git's own location (per-user installs too); optional downloads and the lukes-skills clone warn instead of aborting; one failed step no longer skips the Cursor and OpenCode installs; home folders with spaces work; `~/.local/bin` and the npm prefix go on the user PATH; `~/.claude.json` is backed up and written atomically.
+- `update-stack-tools`: one failed upstream lookup keeps that pin and the rest still update (exit 3, run turns red after committing). Only real version changes are reported. `.agent/mcp-servers.json` follows the npx pins.
+- CI `check` now parses every shell, Python and PowerShell script and JSON config, runs a Windows render check, and fails on any tracked `_raw/` or `_meta/` file that is not allowlisted (this repo is public).
+- Action: re-run the installer (`config-sync apply` or `Install.cmd` / `Install.command`).
+
 ## 2026-11-30 Billion-context (all harnesses) + Claude opusplan/advisor
 - Added [billion-context](https://github.com/ranxianglei/billion-context) (`bili` @0.1.218) to `tools/npm-global.txt` / `tools/stack-sources.json`.
 - MCP face folded into mcptoon (`bili` via `bin/bili-mcp`); installers strip any direct `~/.claude.json` entry so schemas stay behind the gateway. Shared by Claude Code, Cursor, and OpenCode.

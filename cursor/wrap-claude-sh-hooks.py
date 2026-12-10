@@ -16,6 +16,7 @@ Usage: python3 cursor/wrap-claude-sh-hooks.py [--dry-run]
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import sys
@@ -25,8 +26,24 @@ from pathlib import Path
 HOME = Path.home()
 HOOKS = HOME / ".claude" / "hooks"
 SETTINGS = HOME / ".claude" / "settings.json"
-BASH = Path(r"C:\Program Files\Git\bin\bash.exe")
 DRY = "--dry-run" in sys.argv
+
+
+def find_bash() -> Path:
+    """Git for Windows' bash.exe: from git.exe on PATH, then the usual per-machine and per-user folders."""
+    roots = []
+    git = shutil.which("git")
+    if git:
+        g = Path(git).resolve()
+        roots += [g.parent.parent, g.parent.parent.parent]  # <root>\cmd\git.exe or <root>\mingw64\bin\git.exe
+    roots += [Path(r"C:\Program Files\Git"), HOME / "AppData" / "Local" / "Programs" / "Git"]
+    for r in roots:
+        if (r / "bin" / "bash.exe").exists():
+            return r / "bin" / "bash.exe"
+    return Path(r"C:\Program Files\Git\bin\bash.exe")
+
+
+BASH = find_bash()
 
 
 def write_cmd(name: str, sh: Path, extra_path: str | None = None) -> Path:
@@ -36,11 +53,13 @@ def write_cmd(name: str, sh: Path, extra_path: str | None = None) -> Path:
         lines.append(f'set "PATH={extra_path};%PATH%"')
     lines.append(f'"{BASH}" "{sh}" %*')
     lines.append("exit /b %ERRORLEVEL%")
+    if not "\n".join(lines).isascii():  # a non-ASCII user name: have cmd read the rest of the file as UTF-8
+        lines.insert(1, "chcp 65001 >nul")
     body = "\r\n".join(lines) + "\r\n"
     if DRY:
         print(f"  would write {cmd_path}")
     else:
-        cmd_path.write_text(body, encoding="ascii")
+        cmd_path.write_text(body, encoding="utf-8", newline="")
     return cmd_path
 
 
@@ -153,7 +172,9 @@ def main() -> int:
         backup = SETTINGS.with_name(f"settings.json.bak-cursorwrap-{stamp}")
         if not backup.exists():
             shutil.copy2(SETTINGS, backup)
-        SETTINGS.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        tmp = SETTINGS.with_name(SETTINGS.name + ".tmp")
+        tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, SETTINGS)
         print(f"  retargeted {len(changed)} hook command(s); backup {backup.name}")
     else:
         print("  no Claude .sh hook commands needed retargeting")

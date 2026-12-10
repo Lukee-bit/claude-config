@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Pull the Ollama models in the background and wait for them at the end of an install.
+
+  ollama-setup start [--models FILE] [--dry-run]   start the server if needed, launch one detached pull job
+  ollama-setup wait  [--models FILE] [--dry-run]   wait for that job, verify the models, probe embeddings
+
+Same behaviour on macOS and Windows. It never fails the install: a problem is reported together with the
+exact `ollama pull` commands to run later. State lives in ~/.claude-tools/ollama/.
+"""
+import argparse, json, os, shutil, subprocess, sys, time, urllib.request
+from pathlib import Path
+
+HOST = "http://127.0.0.1:11434"
+STATE = Path.home() / ".claude-tools" / "ollama"
+STATUS, LOG, PID = STATE / "pull.status", STATE / "pull.log", STATE / "pull.pid"
+WIN = os.name == "nt"
+DEFAULT_MODELS = Path(__file__).resolve().parent.parent / "tools" / "ollama-models.txt"
+
+
+def models(path):
+    return [l.strip() for l in Path(path).read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
+
+
+def set_status(s):
+    STATE.mkdir(parents=True, exist_ok=True)
+    STATUS.write_text(s, encoding="utf-8")
+
+
+def get_status():
+    return STATUS.read_text(encoding="utf-8").strip() if STATUS.exists() else ""
+
+
+def find_ollama():
+    exe = shutil.which("ollama")
+    if exe:
+        return exe
+    for p in (Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama" / "ollama.exe",
+              Path("/opt/homebrew/bin/ollama"), Path("/usr/local/bin/ollama")):
+        if p.is_file():
+            return str(p)
+    return None
+
+
+def up(timeout=2):
+    try:
+        urllib.request.urlopen(HOST + "/api/version", timeout=timeout).read()
+        return True
+    except Exception:
+        return False
+
+
+def detached(cmd, log):
+    kw = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": subprocess.STDOUT}
+    if WIN:
+        kw["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000  # DETACHED_PROCESS | NEW_PROCESS_GROUP | NO_WINDOW
+    else:
+        kw["start_new_session"] = True
+    return subprocess.Popen(cmd, **kw)
+
+
+def alive(pid):
+    if WIN:  # os.kill(pid, 0) would terminate the process on Windows
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        ok = k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return bool(ok) and code.value == 259  # STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+        return True
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def running():
+    try:
+        return alive(int(PID.read_text().strip()))
+    except (OSError, ValueError):
+        return False
+
+
+def installed(exe):
+    out = subprocess.run([exe, "list"], capture_output=True, text=True, timeout=60).stdout.splitlines()[1:]
+    return {l.split()[0] for l in out if l.strip()}
+
+
+def have(name, got):
+    return name in got or (":" not in name and name + ":latest" in got)
+
+
+def embed_ok():
+    try:
+        req = urllib.request.Request(HOST + "/api/embed", headers={"Content-Type": "application/json"},
+                                     data=json.dumps({"model": "nomic-embed-text", "input": "ok"}).encode())
+        return "embeddings" in json.load(urllib.request.urlopen(req, timeout=180))
+    except Exception:
+        return False
+
+
+def start(a):
+    want = models(a.models)
+    if a.dry_run:
+        print("  would start the Ollama server if needed and pull in the background:", ", ".join(want))
+        return
+    STATE.mkdir(parents=True, exist_ok=True)
+    exe = find_ollama()
+    if not exe:
+        set_status("skipped:Ollama is not installed")
+        return
+    if running():
+        print("  a model pull is already running; the install waits for it at the end")
+        return
+    if not up():
+        started = sys.platform == "darwin" and shutil.which("brew") is not None and \
+            subprocess.run(["brew", "services", "start", "ollama"], capture_output=True).returncode == 0
+        if not started:
+            detached([exe, "serve"], open(STATE / "serve.log", "ab"))
+        for _ in range(30):
+            if up():
+                break
+            time.sleep(1)
+    if not up():
+        set_status("skipped:the Ollama server did not start")
+        return
+    got = installed(exe)
+    todo = [m for m in want if not have(m, got)]
+    if not todo:
+        set_status("ok")
+        print("  all Ollama models are already present")
+        return
+    need = 20 if any("qwen3-coder" in m for m in todo) else 3
+    free = shutil.disk_usage(Path.home()).free / 2**30
+    if free < need:
+        set_status("skipped:only %.0f GB free, about %d GB needed" % (free, need))
+        return
+    set_status("running")
+    p = detached([sys.executable, str(Path(__file__).resolve()), "_worker", exe, *todo], open(LOG, "wb"))
+    PID.write_text(str(p.pid))
+    print("  pulling in the background (the install continues):", ", ".join(todo))
+
+
+def worker(a):
+    for m in a.todo:
+        print("pulling", m, flush=True)
+        # NO_WINDOW on Windows: a console child of this console-less worker would otherwise open a window whose closing kills the pull.
+        if subprocess.run([a.exe, "pull", m], creationflags=0x08000000 if WIN else 0).returncode != 0:
+            set_status("failed:" + m)
+            return
+    set_status("ok")
+
+
+def last_log_line():
+    try:
+        return LOG.read_bytes()[-400:].decode("utf-8", "replace").replace("\r", "\n").strip().splitlines()[-1]
+    except (OSError, IndexError):
+        return ""
+
+
+def wait(a):
+    want = models(a.models)
+    if a.dry_run:
+        print("  would wait for the background pull, verify the models and probe embeddings")
+        return
+    if not get_status():
+        return
+    try:
+        while get_status() == "running" and running():
+            print("  ollama:", last_log_line() or "pulling...", flush=True)
+            time.sleep(15)
+    except KeyboardInterrupt:
+        print("\n  stopped waiting. The pull keeps running in the background (log: %s)." % LOG)
+        print("  Re-run the installer afterwards to finish.")
+        return
+    st = get_status()
+    if st == "running":
+        st = "failed:the pull job ended early, see " + str(LOG)
+    exe = find_ollama()
+    got = installed(exe) if exe and up() else set()
+    missing = [m for m in want if not have(m, got)]
+    if st == "ok" and not missing:
+        if "nomic-embed-text" in want and not embed_ok():
+            print("  warning: models are present but the embedding probe failed; check `ollama serve` (see windows/README.md for filters).")
+        else:
+            print("  Ollama ready: models present, embeddings answer. Kwipu and lumen can use them.")
+        return
+    print("  warning: Ollama models are not complete (%s). The install is otherwise finished." % (st if st != "ok" else "models missing"))
+    print("  Finish later with:")
+    for m in missing or want:
+        print("    ollama pull", m)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name, fn in (("start", start), ("wait", wait)):
+        p = sub.add_parser(name)
+        p.add_argument("--models", default=str(DEFAULT_MODELS))
+        p.add_argument("--dry-run", action="store_true")
+        p.set_defaults(fn=fn)
+    w = sub.add_parser("_worker")
+    w.add_argument("exe")
+    w.add_argument("todo", nargs="+")
+    w.set_defaults(fn=worker)
+    a = ap.parse_args()
+    try:
+        a.fn(a)
+    except Exception as e:  # an install must never fail because of Ollama
+        print("  warning: ollama-setup %s failed: %s" % (a.cmd, e))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

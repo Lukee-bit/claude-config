@@ -13,3 +13,4 @@ opencode/** text eol=lf
 Install.cmd text eol=crlf
 Install.command text eol=lf
 .config-branch text eol=lf
+Update.command text eol=lf

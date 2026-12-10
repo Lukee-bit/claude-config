@@ -9,6 +9,7 @@ Reads tools/stack-sources.json, fetches latest versions / skill trees, and write
 Usage:
   bin/update-stack-tools              # apply updates
   bin/update-stack-tools --check      # exit 1 if anything would change (CI)
+Exit codes: 0 done, 1 --check found changes, 2 network error, 3 done but some upstream lookups failed (old pins kept).
   bin/update-stack-tools --dry-run    # print planned changes, write nothing
   bin/update-stack-tools --pins-only  # skip skill sync
   bin/update-stack-tools --skills-only
@@ -32,6 +33,36 @@ MANIFEST = ROOT / "tools" / "stack-sources.json"
 IGNORE = shutil.ignore_patterns(
     ".git", "node_modules", "__pycache__", "*.pyc", ".DS_Store", ".pytest_cache"
 )
+
+
+ERRORS: list[str] = []  # per-item failures; the run goes on, keeps the old pin, and exits 3 at the end
+
+
+def soft(label: str, fn, fallback=None):
+    """Run one upstream lookup. A failure keeps the old value, is reported at the end, and never stops the other updates."""
+    try:
+        return fn()
+    except Exception as e:  # network, rate limit, unknown package, bad JSON ...
+        msg = str(e).strip().splitlines()
+        ERRORS.append(f"{label}: {msg[0] if msg else type(e).__name__}")
+        return fallback
+
+
+def old_pins(path: Path, parse) -> dict[str, str]:
+    """name -> pinned version from the current pin file ({} when it does not exist yet)."""
+    out: dict[str, str] = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                kv = parse(line)
+                if kv:
+                    out[kv[0]] = kv[1]
+    return out
+
+
+def bump(kind: str, name: str, old: str | None, new: str) -> str | None:
+    return None if old == new else f"{kind} {name} {old or 'new'} -> {new}"
 
 
 def run(cmd: list[str], *, check: bool = True, capture: bool = True) -> str:
@@ -58,18 +89,6 @@ def npm_latest(name: str) -> str:
 
 
 def uv_latest(name: str) -> str:
-    # Prefer pip index (works offline-ish once cached); fall back to PyPI JSON.
-    try:
-        out = run(["uv", "pip", "index", "versions", name], check=False)
-        # First line often: "name (x.y.z)" or "Available versions: a, b, c"
-        m = re.search(r"\(([0-9][^)]+)\)", out)
-        if m:
-            return m.group(1).lstrip("v")
-        m = re.search(r"Available versions:\s*([0-9][^,\s]+)", out)
-        if m:
-            return m.group(1).lstrip("v")
-    except Exception:
-        pass
     data = http_json(f"https://pypi.org/pypi/{name}/json")
     return str(data["info"]["version"]).lstrip("v")
 
@@ -144,6 +163,7 @@ def sync_skill(entry: dict, cache: dict[str, Path], dry: bool) -> bool:
             raise FileNotFoundError(f"skill source is a file, not a directory: {repo}:{path} -> {pointer}")
     if not src.is_dir():
         raise FileNotFoundError(f"skill source is not a directory: {repo}:{path}")
+    staging = None
     if entry.get("root_is_skill"):
         # Copy whole repo root into skills/<name>, excluding .git
         staging = Path(tempfile.mkdtemp(prefix=f"skill-{name}-"))
@@ -173,79 +193,111 @@ def sync_skill(entry: dict, cache: dict[str, Path], dry: bool) -> bool:
             out[rel] = p.read_bytes()
         return out
 
-    if snapshot(dest) == snapshot(src_dir):
-        return False
-    if dry:
+    new_dir = dest.with_name(dest.name + ".new")
+    try:
+        if snapshot(dest) == snapshot(src_dir):
+            return False
+        if dry:
+            return True
+        shutil.rmtree(new_dir, ignore_errors=True)
+        shutil.copytree(src_dir, new_dir, ignore=IGNORE)
+        if dest.exists():
+            shutil.rmtree(dest)
+        new_dir.rename(dest)
         return True
-    if dest.exists():
-        shutil.rmtree(dest)
-    shutil.copytree(src_dir, dest, ignore=IGNORE)
-    return True
+    finally:
+        shutil.rmtree(new_dir, ignore_errors=True)
+        if staging:
+            shutil.rmtree(staging, ignore_errors=True)
 
 
 def update_pins(manifest: dict, dry: bool) -> list[str]:
     changes: list[str] = []
 
+    def add(c: str | None) -> None:
+        if c:
+            changes.append(c)
+
+    def kv_at(line: str):  # name@version
+        return tuple(line.rsplit("@", 1)) if "@" in line[1:] else None
+
     # npm
+    npm_file = ROOT / "tools" / "npm-global.txt"
+    old_npm = old_pins(npm_file, kv_at)
     npm_lines = []
     npm_versions: dict[str, str] = {}
     for name in manifest["npm"]:
-        ver = npm_latest(name)
+        ver = soft(f"npm {name}", lambda n=name: npm_latest(n), old_npm.get(name))
+        if not ver:
+            continue  # never pinned and the lookup failed: leave it out until the next run
         npm_versions[name] = ver
         npm_lines.append(f"{name}@{ver}")
-        changes.append(f"npm {name}@{ver}")
-    npm_text = "\n".join(npm_lines) + "\n"
-    if write_text(ROOT / "tools" / "npm-global.txt", npm_text, dry):
+        add(bump("npm", name, old_npm.get(name), ver))
+    if write_text(npm_file, "\n".join(npm_lines) + "\n", dry):
         changes.append("wrote tools/npm-global.txt")
 
     # Windows overrides track the same latest for the packages that historically drifted
-    ov_names = manifest.get("npm_windows_overrides") or []
+    ov_file = ROOT / "windows" / "tools" / "npm-overrides.txt"
+    old_ov = old_pins(ov_file, kv_at)
     ov_lines = [
         "# Windows-only overrides for tools/npm-global.txt (name@version).",
         "# Kept aligned with latest by bin/update-stack-tools; override only when Windows must differ.",
     ]
-    for name in ov_names:
-        ov_lines.append(f"{name}@{npm_versions[name]}")
-    if write_text(ROOT / "windows" / "tools" / "npm-overrides.txt", "\n".join(ov_lines) + "\n", dry):
+    for name in manifest.get("npm_windows_overrides") or []:
+        ver = npm_versions.get(name) or soft(f"npm {name}", lambda n=name: npm_latest(n), old_ov.get(name))
+        if ver:
+            ov_lines.append(f"{name}@{ver}")
+    if write_text(ov_file, "\n".join(ov_lines) + "\n", dry):
         changes.append("wrote windows/tools/npm-overrides.txt")
 
     # uv
+    uv_file = ROOT / "tools" / "uv-tools.txt"
+    old_uv = old_pins(uv_file, lambda l: (l.split()[0], l.split()[1].lstrip("v")) if len(l.split()) >= 2 else None)
     uv_lines = []
     for name in manifest["uv"]:
-        ver = uv_latest(name)
+        ver = soft(f"uv {name}", lambda n=name: uv_latest(n), old_uv.get(name))
+        if not ver:
+            continue
         uv_lines.append(f"{name} v{ver}")
-        changes.append(f"uv {name} v{ver}")
-    if write_text(ROOT / "tools" / "uv-tools.txt", "\n".join(uv_lines) + "\n", dry):
+        add(bump("uv", name, old_uv.get(name), ver))
+    if write_text(uv_file, "\n".join(uv_lines) + "\n", dry):
         changes.append("wrote tools/uv-tools.txt")
 
     # brew
+    brew_file = ROOT / "tools" / "brew.txt"
+    old_brew = old_pins(brew_file, lambda l: (l.split()[0], l.split()[1]) if len(l.split()) >= 2 else None)
     brew_lines = []
-    rtk_ver = None
     for name in manifest["brew"]:
-        ver = brew_latest(name)
+        ver = soft(f"brew {name}", lambda n=name: brew_latest(n), old_brew.get(name))
+        if not ver:
+            continue
         brew_lines.append(f"{name} {ver}")
-        if name == "rtk":
-            rtk_ver = ver
-        changes.append(f"brew {name} {ver}")
-    if write_text(ROOT / "tools" / "brew.txt", "\n".join(brew_lines) + "\n", dry):
+        add(bump("brew", name, old_brew.get(name), ver))
+    if write_text(brew_file, "\n".join(brew_lines) + "\n", dry):
         changes.append("wrote tools/brew.txt")
 
     # git sources
+    git_file = ROOT / "tools" / "git-sources.txt"
+    old_git = old_pins(git_file, lambda l: (l.split()[0], l.split()[2]) if len(l.split()) >= 3 else None)
     git_lines = [
         "# External repos cloned by the installers: name  url  pinned-commit  (read by install.ps1 and install.sh)"
     ]
     for g in manifest["git"]:
-        sha = git_sha(g["repo"], g.get("ref", "HEAD"))
+        sha = soft(f"git {g['name']}", lambda g=g: git_sha(g["repo"], g.get("ref", "HEAD")), old_git.get(g["name"]))
+        if not sha:
+            continue
         git_lines.append(f"{g['name']} https://github.com/{g['repo']} {sha}")
-        changes.append(f"git {g['name']} @{sha}")
-    if write_text(ROOT / "tools" / "git-sources.txt", "\n".join(git_lines) + "\n", dry):
+        add(bump("git", g["name"], old_git.get(g["name"]), sha))
+    if write_text(git_file, "\n".join(git_lines) + "\n", dry):
         changes.append("wrote tools/git-sources.txt")
 
-    # npx pins inside mcptoon/config.json
+    # npx pins (mcptoon/config.json and the portable .agent/mcp-servers.json export)
     for pin in manifest.get("npx_pins") or []:
         pkg = pin["package"]
-        ver = npm_latest(pkg)
-        changes.append(f"npx {pkg}@{ver}")
+        ver = soft(f"npx {pkg}", lambda p=pkg: npm_latest(p))
+        if not ver:
+            continue
+        touched = False
         for rel in pin["files"]:
             path = ROOT / rel
             text = path.read_text(encoding="utf-8")
@@ -256,22 +308,27 @@ def update_pins(manifest: dict, dry: bool) -> list[str]:
                 if not dry:
                     path.write_text(new, encoding="utf-8", newline="\n")
                 changes.append(f"updated pin in {rel}")
+                touched = True
+        if touched:
+            changes.append(f"npx {pkg} -> {ver}")
 
     # GitHub release binary strings
     for rel in manifest.get("github_releases") or []:
         if rel["id"] == "rtk":
             continue  # brew.txt drives Windows rtk download
-        tag = github_latest_tag(rel["repo"])
+        tag = soft(f"release {rel['id']}", lambda r=rel: github_latest_tag(r["repo"]))
+        if not tag:
+            continue
         ver = tag.lstrip("v")
-        changes.append(f"release {rel['id']} {tag}")
+        touched = False
         for spec in rel.get("replace") or []:
             path = ROOT / spec["file"]
             text = path.read_text(encoding="utf-8")
             new = text
             if rel["id"] == "lumen":
-                new = re.sub(r"lumen 0\.\d+\.\d+", f"lumen {ver}", new)
+                new = re.sub(r"lumen \d+\.\d+\.\d+", f"lumen {ver}", new)
                 new = re.sub(
-                    r"v0\.\d+\.\d+/lumen-0\.\d+\.\d+",
+                    r"v\d+\.\d+\.\d+/lumen-\d+\.\d+\.\d+",
                     f"v{ver}/lumen-{ver}",
                     new,
                 )
@@ -301,10 +358,9 @@ def update_pins(manifest: dict, dry: bool) -> list[str]:
                 if not dry:
                     path.write_text(new, encoding="utf-8", newline="\n")
                 changes.append(f"updated {spec['file']} for {rel['id']}")
-
-    if rtk_ver:
-        # Keep brew pin as the Windows download source of truth; no extra edit needed.
-        pass
+                touched = True
+        if touched:
+            changes.append(f"release {rel['id']} -> {tag}")
 
     return changes
 
@@ -321,8 +377,7 @@ def update_skills(manifest: dict, dry: bool) -> list[str]:
                 else:
                     changes.append(f"skill {name} already current")
             except Exception as e:
-                changes.append(f"skill {name} FAILED: {e}")
-                raise
+                ERRORS.append(f"skill {name}: {str(e).strip().splitlines()[0] if str(e).strip() else type(e).__name__}")
     finally:
         for tmp in cache.values():
             shutil.rmtree(tmp, ignore_errors=True)
@@ -335,7 +390,7 @@ def update_skills(manifest: dict, dry: bool) -> list[str]:
 
 
 def changelog_stub(pin_changes: list[str], skill_changes: list[str]) -> str:
-    bumps = [c for c in pin_changes if c.startswith(("npm ", "uv ", "brew ", "git ", "npx ", "release "))]
+    bumps = [c for c in pin_changes if c.startswith(("npm ", "uv ", "brew ", "git ", "npx ", "release ")) and " -> " in c]
     skills = [c for c in skill_changes if " synced " in c]
     lines = [
         "## YYYY-MM-DD Stack tools refreshed from upstream",
@@ -345,6 +400,8 @@ def changelog_stub(pin_changes: list[str], skill_changes: list[str]) -> str:
         lines.append("- Version bumps: " + "; ".join(bumps[:20]) + ("…" if len(bumps) > 20 else ""))
     if skills:
         lines.append(f"- Skills synced: {len(skills)} ({', '.join(s.split()[1] for s in skills[:12])}{'…' if len(skills) > 12 else ''})")
+    if ERRORS:
+        lines.append("- Skipped (upstream lookup failed, old pin kept): " + "; ".join(ERRORS[:10]) + ("…" if len(ERRORS) > 10 else ""))
     lines.append("- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.")
     lines.append("")
     return "\n".join(lines)
@@ -380,36 +437,21 @@ def main() -> int:
         print("Dry-run summary:")
         for c in pin_changes + skill_changes:
             print(f"  - {c}")
-        return 0
+        return finish(0)
 
     if args.check:
-        # check mode: compute whether write_text/sync would change by running apply logic in dry and comparing planned
-        # We already ran dry; need a stronger check — run again without dry into a temp? Simpler: apply to temp copy of pin files.
-        # Practical approach: run non-dry into a worktree-less comparison by hashing intended outputs.
-        # Here: re-run update_pins/skills with dry=False against a temp ROOT is hard.
-        # Instead: if --check, actually compute intended npm/uv/brew/git texts and compare to files.
-        intended_dirty = False
-        # npm
-        npm_text = "\n".join(f"{n}@{npm_latest(n)}" for n in manifest["npm"]) + "\n"
-        if (ROOT / "tools" / "npm-global.txt").read_text(encoding="utf-8") != npm_text:
-            intended_dirty = True
-        uv_text = "\n".join(f"{n} v{uv_latest(n)}" for n in manifest["uv"]) + "\n"
-        if (ROOT / "tools" / "uv-tools.txt").read_text(encoding="utf-8") != uv_text:
-            intended_dirty = True
-        brew_text = "\n".join(f"{n} {brew_latest(n)}" for n in manifest["brew"]) + "\n"
-        if (ROOT / "tools" / "brew.txt").read_text(encoding="utf-8") != brew_text:
-            intended_dirty = True
-        if intended_dirty:
-            print("stack tools are behind upstream", flush=True)
-            return 1
-        print("stack tools are current", flush=True)
-        return 0
+        # The dry run above already compared every pin file and skill tree with its upstream.
+        real = [c for c in pin_changes + skill_changes if not c.endswith("already current") and not c.startswith("local-only")]
+        for c in real:
+            print(f"  - {c}")
+        print("stack tools are behind upstream" if real else "stack tools are current", flush=True)
+        return finish(1 if real else 0)
 
     # apply mode
     dirty = run(["git", "status", "--porcelain"], check=False)
     if not dirty.strip():
         print("Already up to date.")
-        return 0
+        return finish(0)
 
     if args.changelog:
         stub = changelog_stub(pin_changes, skill_changes)
@@ -431,7 +473,17 @@ def main() -> int:
             continue
         print(f"  - {c}")
     print(dirty)
-    return 0
+    return finish(0)
+
+
+def finish(rc: int) -> int:
+    """Exit 3 when everything that could be updated was, but some upstream lookups failed (old pins kept)."""
+    if ERRORS:
+        print("Some updates were skipped (old pins kept):", file=sys.stderr)
+        for e in ERRORS:
+            print(f"  - {e}", file=sys.stderr)
+        return rc or 3
+    return rc
 
 
 if __name__ == "__main__":
