@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main (bypass deploy key)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
@@ -33,25 +33,30 @@ jobs:
           ssh-key: ${{ secrets.COMET_SYNC_KEY }}
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v10.4.2
 
       - name: Refresh pins and skills
+        id: refresh
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           chmod +x bin/update-stack-tools
-          python3 bin/update-stack-tools --changelog
+          # Exit 3 = finished, but some upstream lookups failed (old pins kept). Commit what did update, then fail the run below.
+          rc=0
+          python3 bin/update-stack-tools --changelog || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]
 
       - name: Commit and push if changed
         run: |
@@ -64,3 +69,9 @@ jobs:
           git add -A
           git commit -m "chore(stack): refresh tools and skills from upstream"
           git push origin HEAD:main
+
+      - name: Fail the run if any upstream lookup failed
+        if: steps.refresh.outputs.rc == '3'
+        run: |
+          echo "::error::Some upstream lookups failed; their old pins were kept. See the Refresh step log."
+          exit 1

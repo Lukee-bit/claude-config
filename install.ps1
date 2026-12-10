@@ -14,6 +14,7 @@ $Stamp = Get-Date -Format yyyyMMdd
 $Home_ = ($HOME -replace '\\', '/')
 $Tmp = Join-Path ([IO.Path]::GetTempPath()) "claude-config-render"
 New-Item -ItemType Directory -Force $Tmp | Out-Null
+$od =if ($DryRun) { @('--dry-run') } else { @() }
 
 function Say($m) { Write-Host "`n== $m" }
 function Run([scriptblock]$b, $what) { if ($DryRun) { Write-Host "  would: $what" } else { & $b } }
@@ -28,14 +29,21 @@ function Sync-Path { $env:Path = ([Environment]::GetEnvironmentVariable('Path', 
 # Plain HTTPS download: needs no gh login (a fresh machine has none).
 function Fetch($url, $out) { New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null; Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $out }
 function Lines($f) { Get-Content $f | Where-Object { $_ -and $_ -notmatch '^\s*#' } }
+# Optional steps must not abort the whole install: report and carry on.
+function Soft([scriptblock]$b, $what) { if ($DryRun) { Write-Host "  would: $what" } else { try { & $b } catch { Write-Host "  warning: $what failed: $($_.Exception.Message). Re-run to retry." } } }
+function Warn-Exit($what) { if (-not $DryRun -and $LASTEXITCODE) { Write-Host "  warning: $what exited with $LASTEXITCODE. Re-run to retry." } }
 
 Say 'Prerequisites'
 Sync-Path
 foreach ($c in 'git', 'node', 'npm', 'uv', 'python') { if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { throw "missing: $c (install it first; see windows/tools/winget.txt)" } }
 python -c "import sys" 2>$null; if ($LASTEXITCODE) { throw "'python' is the Microsoft Store stub, not Python: run  winget install -e --id Python.Python.3.13  and open a new window" }
-$Bash = (Join-Path (Split-Path (Split-Path (git --exec-path) -Parent) -Parent) 'bin/bash.exe') -replace '\\', '/'
-if (-not (Test-Path $Bash)) { $Bash = 'C:/Program Files/Git/bin/bash.exe' }
-if (-not (Test-Path $Bash)) { throw 'Git Bash not found (install Git for Windows)' }
+# Git's root, found three ways (exec-path is <root>/mingw64/libexec/git-core; git.exe is <root>/cmd/git.exe), then the usual install folders.
+$gitRoots = @(
+  (Split-Path (Split-Path (Split-Path (git --exec-path) -Parent) -Parent) -Parent),
+  (Split-Path (Split-Path (Get-Command git).Source -Parent) -Parent),
+  'C:/Program Files/Git', (Join-Path $env:LOCALAPPDATA 'Programs/Git'))
+$Bash = $gitRoots | ForEach-Object { ($_ -replace '\\', '/') + '/bin/bash.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $Bash) { throw 'Git Bash not found (install Git for Windows)' }
 Write-Host "  git bash: $Bash"
 $HaveClaude = [bool](Get-Command claude -ErrorAction SilentlyContinue)
 if (-not $HaveClaude) { Write-Host "  note: 'claude' CLI not found; plugin steps will be skipped" }
@@ -46,10 +54,13 @@ if (-not $NoTools) {
   # Skip what is present: PowerShell cannot reinstall itself while running in it, and re-running winget on installed packages only adds noise.
   foreach ($p in Lines windows/tools/winget.txt) {
     if ($p -eq 'Microsoft.PowerShell') { continue }
-    winget list -e --id $p *> $null; if ($LASTEXITCODE -eq 0) { Write-Host "  present: $p"; continue }
+    winget list -e --id $p --accept-source-agreements *> $null; if ($LASTEXITCODE -eq 0) { Write-Host "  present: $p"; continue }
     Run { winget install -e --id $p --accept-source-agreements --accept-package-agreements --silent } "winget install $p"
   }
   Sync-Path
+  # The model pull is the slowest step: start it now, keep installing, and wait for it at the end.
+  Say 'Ollama (server and model pull start now in the background; the install waits for them at the end)'
+  python bin/ollama-setup start @od
   Say 'uv tools (pinned in tools/uv-tools.txt)'
   $uvPin = @{}
   foreach ($l in Lines tools/uv-tools.txt) {
@@ -59,10 +70,10 @@ if (-not $NoTools) {
   function Uv-Spec([string]$Name) { if ($uvPin.ContainsKey($Name)) { "$Name==$($uvPin[$Name])" } else { $Name } }
   foreach ($t in 'jcodemunch-mcp', 'mcp-obsidian', 'mcptoon', 'obsidian-wiki', 'specify-cli', 'semgrep') {
     $spec = Uv-Spec $t
-    Run { uv tool install --force $spec } "uv tool install $spec"
+    Run { uv tool install --force $spec } "uv tool install $spec"; Warn-Exit "uv tool install $spec"
   }
   $serena = Uv-Spec serena-agent
-  Run { uv tool install --force -p 3.13 $serena } "uv tool install -p 3.13 $serena"
+  Run { uv tool install --force -p 3.13 $serena } "uv tool install -p 3.13 $serena"; Warn-Exit "uv tool install $serena"
   Sync-Path
   Say 'npm globals (tools/npm-global.txt, with windows/tools/npm-overrides.txt)'
   $ov = @{}; foreach ($l in Lines windows/tools/npm-overrides.txt) { $ov[$l.Substring(0, $l.LastIndexOf('@'))] = $l }
@@ -70,21 +81,27 @@ if (-not $NoTools) {
     $name = $pkg.Substring(0, $pkg.LastIndexOf('@'))
     if ($name -eq 'npm') { continue }
     $want = if ($ov.ContainsKey($name)) { $ov[$name] } else { $pkg }
-    Run { npm install -g $want } "npm install -g $want"
+    Run { npm install -g $want } "npm install -g $want"; Warn-Exit "npm install -g $want"
   }
   Sync-Path
-  Say 'Ollama models (tools/ollama-models.txt)'
-  foreach ($m in Lines tools/ollama-models.txt) { Run { ollama pull $m } "ollama pull $m" }
   Say 'lumen, rtk (single binaries)'
   if (-not (Get-Command lumen -ErrorAction SilentlyContinue)) {
-    Run { Fetch 'https://github.com/ory/lumen/releases/download/v0.0.42/lumen-0.0.42-windows-amd64.exe' "$HOME/.local/bin/lumen.exe" } 'download lumen 0.0.42'
+    Soft { Fetch 'https://github.com/ory/lumen/releases/download/v0.0.42/lumen-0.0.42-windows-amd64.exe' "$HOME/.local/bin/lumen.exe" } 'download lumen 0.0.42'
   }
   if (-not (Get-Command rtk -ErrorAction SilentlyContinue)) {
     $rv = ((Lines tools/brew.txt) | Where-Object { $_ -match '^rtk\s+(\S+)' } | ForEach-Object { $Matches[1] } | Select-Object -First 1)
-    Run { $z = Join-Path $Tmp 'rtk.zip'; Fetch "https://github.com/rtk-ai/rtk/releases/download/v$rv/rtk-x86_64-pc-windows-msvc.zip" $z; Expand-Archive $z "$Tmp/rtk" -Force; New-Item -ItemType Directory -Force "$HOME/.local/bin" | Out-Null; Copy-Item (Get-ChildItem "$Tmp/rtk" -Recurse -Filter 'rtk.exe' | Select-Object -First 1).FullName "$HOME/.local/bin/rtk.exe" -Force } "download rtk $rv"
+    Soft { $z = Join-Path $Tmp 'rtk.zip'; Fetch "https://github.com/rtk-ai/rtk/releases/download/v$rv/rtk-x86_64-pc-windows-msvc.zip" $z; Expand-Archive $z "$Tmp/rtk" -Force; New-Item -ItemType Directory -Force "$HOME/.local/bin" | Out-Null; Copy-Item (Get-ChildItem "$Tmp/rtk" -Recurse -Filter 'rtk.exe' | Select-Object -First 1).FullName "$HOME/.local/bin/rtk.exe" -Force } "download rtk $rv"
   }
   Sync-Path
 }
+# GUI-launched apps (Claude Code, Cursor) only see the persistent user PATH, so the tool folders must be on it.
+Run {
+  $up = [Environment]::GetEnvironmentVariable('Path', 'User'); $changed = $false
+  foreach ($d in "$HOME\.local\bin", "$HOME\AppData\Roaming\npm") {
+    if ((Test-Path $d) -and (($up -split ';') -notcontains $d)) { $up = $up.TrimEnd(';') + ";$d"; $changed = $true }
+  }
+  if ($changed) { [Environment]::SetEnvironmentVariable('Path', $up, 'User'); Write-Host '  added tool folders to the user PATH (restart open apps to pick it up)' }
+} 'make sure ~/.local/bin and the npm prefix are on the user PATH'
 
 Say 'Claude Code config'
 if ($SkipClaudeConfig) { Write-Host '  skipped: Claude Code is not in -Harnesses' }
@@ -96,7 +113,7 @@ if (-not $DryRun -and -not $SkipClaudeConfig) {
   Render settings "$Tmp/settings.json"
   $dst = "$HOME/.claude/settings.json"
   if (Test-Path $dst) { Copy-Item $dst "$dst.bak-$Stamp" -Force }
-  Copy-Item "$Tmp/settings.json" $dst -Force
+  Copy-Item "$Tmp/settings.json" "$dst.tmp" -Force; Move-Item "$dst.tmp" $dst -Force
 } else { Write-Host '  would render claude/settings.json -> ~/.claude/settings.json (Caveman hooks come from `caveman setup`)' }
 if (-not $SkipClaudeConfig) { foreach ($f in (Get-ChildItem claude/commands, claude/hooks -File)) { Place $f.FullName "$HOME/.claude/$($f.Directory.Name)/$($f.Name)" } }
 Run { New-Item -ItemType Directory -Force "$HOME/.claude/skills" | Out-Null; Copy-Item skills/* "$HOME/.claude/skills/" -Recurse -Force } 'copy skills/ -> ~/.claude/skills'
@@ -122,7 +139,7 @@ Say 'MCP servers in ~/.claude.json (mcptoon, caveman)'
 if ($SkipClaudeConfig) { Write-Host '  skipped: Claude Code is not in -Harnesses' }
 elseif (-not $DryRun) {
   Render mcpservers "$Tmp/mcps.json"
-  python -c "import json,os,sys; p=os.path.expanduser('~/.claude.json'); c=json.load(open(p,encoding='utf-8')) if os.path.exists(p) else {}; n=json.load(open(sys.argv[1],encoding='utf-8')); c.setdefault('mcpServers',{}).update(n); json.dump(c,open(p,'w',encoding='utf-8'),indent=2); print('  merged:',', '.join(n))" "$Tmp/mcps.json"
+  python -c "import json,os,sys,shutil,time; p=os.path.expanduser('~/.claude.json'); c=json.load(open(p,encoding='utf-8')) if os.path.exists(p) else {}; os.path.exists(p) and shutil.copy2(p,p+'.bak-'+time.strftime('%Y%m%d')); n=json.load(open(sys.argv[1],encoding='utf-8')); c.setdefault('mcpServers',{}).update(n); json.dump(c,open(p+'.tmp','w',encoding='utf-8'),indent=2); os.replace(p+'.tmp',p); print('  merged:',', '.join(n))" "$Tmp/mcps.json"
 }
 
 Say 'External repos (tools/git-sources.txt)'
@@ -130,14 +147,20 @@ foreach ($l in Lines tools/git-sources.txt) {
   $name, $url, $rev = $l -split '\s+'
   $dir = if ($name -eq 'Kwipu') { "$HOME/.claude-tools/Kwipu" } else { "$HOME/.claude-tools/src/$name" }
   if (Test-Path $dir) {
-    if ($name -eq 'lukes-skills') { Run { git -C $dir fetch -q origin 2>$null; git -C $dir checkout -q $rev } "update $name @ $rev" } else { Write-Host "  $name present" }
+    if ($name -eq 'lukes-skills') { Soft { git -C $dir fetch -q origin 2>$null; git -C $dir checkout -q $rev } "update $name @ $rev" } else { Write-Host "  $name present" }
     continue
   }
-  Run { New-Item -ItemType Directory -Force (Split-Path $dir) | Out-Null; git clone $url $dir; git -C $dir checkout $rev } "clone $name @ $rev"
+  Soft { New-Item -ItemType Directory -Force (Split-Path $dir) | Out-Null; git clone $url $dir; git -C $dir checkout $rev } "clone $name @ $rev"
 }
 if (-not $DryRun) {
   $kw = "$HOME/.claude-tools/Kwipu"
-  if ((Test-Path $kw) -and -not (Test-Path "$kw/.venv/Scripts/python.exe")) { uv venv "$kw/.venv" --python 3.13; uv pip install --python "$kw/.venv/Scripts/python.exe" -r "$kw/requirements.txt" }
+  # The marker file (not the venv's python) says the dependencies finished, so a failed install is retried on re-run.
+  $kv = "$kw/.venv"
+  if ((Test-Path $kw) -and -not (Test-Path "$kv/.deps-ok")) {
+    uv venv $kv --python 3.13 --allow-existing
+    if ($LASTEXITCODE -eq 0) { uv pip install --python "$kv/Scripts/python.exe" -r "$kw/requirements.txt" }
+    if ($LASTEXITCODE -eq 0) { New-Item -ItemType File "$kv/.deps-ok" -Force | Out-Null } else { Write-Host '  warning: Kwipu dependencies failed to install. Re-run to retry.' }
+  }
 }
 
 Say 'agent-handoff (Luke''s skills) with the mcptoon, obsidian and codegraph outputs on'
@@ -160,7 +183,7 @@ if (Test-Path $ah) {
   Place $ahcfg "$HOME/.config/agent-handoff/config.json"
 } elseif ($DryRun) { Write-Host '  would place agent-handoff from lukes-skills' }
 elseif (Test-Path "$HOME/.claude-tools/bin/agent-handoff") { Write-Warning 'lukes-skills clone missing: keeping the installed agent-handoff' }
-else { throw 'lukes-skills clone missing: agent-handoff cannot be installed' }
+else { Write-Warning 'lukes-skills clone missing: agent-handoff not installed (re-run once the clone works)' }
 
 Say 'vault-bootstrap, ask and modularize (Luke''s skills) with the Local REST API plugin setup on'
 $ls = "$HOME/.claude-tools/src/lukes-skills/plugins"
@@ -181,17 +204,17 @@ if (Test-Path "$ls/vault-bootstrap/bin/vault_bootstrap.py") {
   if (-not $SkipClaudeConfig) { foreach ($t in 'ask', 'modularize') { Place "$ls/$t/commands/$t.md" "$HOME/.claude/commands/$t.md" } }
 } elseif ($DryRun) { Write-Host '  would place vault-bootstrap, ask and modularize from lukes-skills' }
 elseif (Test-Path "$HOME/.claude-tools/bin/vault-bootstrap") { Write-Warning 'lukes-skills clone missing: keeping the installed vault-bootstrap' }
-else { throw 'lukes-skills clone missing: vault-bootstrap cannot be installed' }
+else { Write-Warning 'lukes-skills clone missing: vault-bootstrap not installed (re-run once the clone works)' }
 
 Say 'Obsidian Local REST API plugin (copied into each vault by bin/vault-bootstrap)'
 $pl = "$HOME/.claude-tools/obsidian-plugins/obsidian-local-rest-api"
 if (-not (Test-Path "$pl/main.js")) {
-  Run { New-Item -ItemType Directory -Force $pl | Out-Null; foreach ($a in 'main.js', 'manifest.json', 'styles.css') { Fetch "https://github.com/coddingtonbear/obsidian-local-rest-api/releases/latest/download/$a" "$pl/$a" } } 'download obsidian-local-rest-api release assets'
+  Soft { New-Item -ItemType Directory -Force $pl | Out-Null; foreach ($a in 'main.js', 'manifest.json', 'styles.css') { Fetch "https://github.com/coddingtonbear/obsidian-local-rest-api/releases/latest/download/$a" "$pl/$a" } } 'download obsidian-local-rest-api release assets'
 }
 
 Say 'Lightpanda (primary browser; unsigned community Windows port, Comet is the fallback)'
 if (-not (Test-Path "$HOME/.local/bin/lightpanda.exe")) {
-  Run { $z = Join-Path $Tmp 'lp.zip'; Fetch 'https://github.com/qidiai/lightpanda-windows-port/releases/download/portable-v0.2.5/lightpanda-portable-windows-x64.zip' $z; Expand-Archive $z "$Tmp/lp" -Force; New-Item -ItemType Directory -Force "$HOME/.local/bin" | Out-Null; Copy-Item (Get-ChildItem "$Tmp/lp" -Recurse -Filter 'lightpanda*.exe' | Select-Object -First 1).FullName "$HOME/.local/bin/lightpanda.exe" -Force } 'download lightpanda portable-v0.2.5'
+  Soft { $z = Join-Path $Tmp 'lp.zip'; Fetch 'https://github.com/qidiai/lightpanda-windows-port/releases/download/portable-v0.2.5/lightpanda-portable-windows-x64.zip' $z; Expand-Archive $z "$Tmp/lp" -Force; New-Item -ItemType Directory -Force "$HOME/.local/bin" | Out-Null; Copy-Item (Get-ChildItem "$Tmp/lp" -Recurse -Filter 'lightpanda*.exe' | Select-Object -First 1).FullName "$HOME/.local/bin/lightpanda.exe" -Force } 'download lightpanda portable-v0.2.5'
 }
 
 Say 'Plugins (claude/plugins.json)'
@@ -207,8 +230,9 @@ Run {
   function Link($link, $target) { if ((Test-Path $target) -and -not (Test-Path $link)) { New-Item -ItemType Junction -Path $link -Target $target | Out-Null } }
   Link "$C/candor" "$HOME/.claude/plugins/marketplaces/candor/plugins/candor/skills"
   $os = "$HOME/.claude/plugins/marketplaces/obsidian-skills"; Link "$C/obsidian-skills" $(if (Test-Path "$os/plugins/obsidian/skills") { "$os/plugins/obsidian/skills" } else { "$os/skills" })
-  $owDir = "$HOME/.local/share/uv/tools/obsidian-wiki/Lib/site-packages/obsidian_wiki/_data/skills"
-  if (Test-Path $owDir) { Link "$C/obsidian-wiki" $owDir; foreach ($s in 'llm-wiki', 'wiki-capture', 'wiki-query') { Link "$HOME/.claude/skills/$s" "$owDir/$s" } }
+  # uv keeps tools under AppData/Roaming on Windows (XDG-style ~/.local/share when UV_TOOL_DIR or XDG is set).
+  $owDir = @("$HOME/AppData/Roaming/uv/tools", "$HOME/.local/share/uv/tools") | ForEach-Object { "$_/obsidian-wiki/Lib/site-packages/obsidian_wiki/_data/skills" } | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if ($owDir) { Link "$C/obsidian-wiki" $owDir; foreach ($s in 'llm-wiki', 'wiki-capture', 'wiki-query') { Link "$HOME/.claude/skills/$s" "$owDir/$s" } }
   $root = "$HOME/.local/share/harness-master-controller/skills"
   foreach ($s in (Get-Content tools/folded-skills.txt | Where-Object { $_ })) { if (-not (Test-Path "$root/$s")) { Link "$C/user/$s" "$HOME/.claude/skills/$s" } }
   $roots = @($C); if (Test-Path $root) { $roots = @($root, $C) }
@@ -241,9 +265,20 @@ if ((Get-Command caveman -ErrorAction SilentlyContinue) -and -not $DryRun -and $
   }
   if ($route) {
     $listen = ([uri]$route).Authority
-    if (-not $SkipClaudeConfig) { python -c "import json,os,sys; p=os.path.expanduser('~/.claude/settings.json'); s=json.load(open(p,encoding='utf-8')); s.setdefault('env',{})['ANTHROPIC_BASE_URL']=sys.argv[1]; json.dump(s,open(p,'w',encoding='utf-8'),indent=2)" $route }
     Register-Service launchd/com.caveman.proxy.plist $listen
-    if (-not $SkipClaudeConfig) { caveman doctor claude --fix }
+    if (-not $SkipClaudeConfig) {
+      # Point Claude Code at the proxy only once it answers; a dead proxy URL would block every request.
+      $up = $false; $h, $pt = $listen -split ':'
+      foreach ($i in 1..10) {
+        $tc = [Net.Sockets.TcpClient]::new()
+        try { $tc.Connect($h, [int]$pt); $up = $true } catch { } finally { $tc.Dispose() }
+        if ($up) { break }; Start-Sleep 1
+      }
+      if ($up) {
+        python -c "import json,os,sys; p=os.path.expanduser('~/.claude/settings.json'); s=json.load(open(p,encoding='utf-8')); e=s.setdefault('env',{}); e['ANTHROPIC_BASE_URL']=sys.argv[1]; e['_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL']='1'; json.dump(s,open(p+'.tmp','w',encoding='utf-8'),indent=2); os.replace(p+'.tmp',p)" $route
+        caveman doctor claude --fix
+      } else { Write-Host "  warning: the caveman proxy is not listening on $listen; Claude Code keeps talking to Anthropic directly. Re-run once it is up." }
+    }
   }
 } elseif (-not $cmAgents) { Write-Host '  caveman: neither Claude Code nor OpenCode selected, skipped' }
 elseif ($DryRun) { Write-Host "  would: caveman setup --yes --agents $($cmAgents -join ',') and register the proxy on the route Caveman records" }
@@ -271,6 +306,11 @@ if ($DryRun) {
   Run { python "$PSScriptRoot\bin\strip-direct-bili-mcp" } 'strip direct bili MCP (mcptoon owns the face)'
 } else {
   Write-Host '  billion-context missing: re-run once its npm install has succeeded'
+}
+
+if (-not $NoTools -and -not $env:CLAUDE_CONFIG_DEFER_OLLAMA_WAIT) {   # setup/setup.ps1 waits once at the very end instead
+  Say 'Ollama models (waiting for the background pull started earlier)'
+  python bin/ollama-setup wait @od
 }
 
 if (-not $DryRun) {

@@ -32,6 +32,10 @@ It installs what is missing (Git, Node, uv, Python, and on a Mac Homebrew), find
 
 Without a menu (scripts and agents): `pwsh ./setup/setup.ps1 -All -Yes` on Windows, `./setup/setup.sh --all --yes` on a Mac; `-Only claude,cursor,opencode` (`--only` on a Mac) names the harnesses and installs any that is missing. To refresh an existing install: `Update.cmd` / `Update.command`, or `pwsh ./setup/setup.ps1 -Update -Yes` / `./setup/setup.sh --update --yes`, or `config-sync apply`. A ZIP download (no `.git`) is turned into a checkout of this branch so `config-sync` updates work.
 
+Ollama models (the Kwipu and lumen backends, about 20 GB) are the slowest part, so the installer starts the Ollama server and the model pull first, in the background, keeps installing everything else, and waits for the pull at the end. It then checks the models and that embeddings answer. If the server will not start, the disk is short or a pull fails, the install still finishes and prints the exact `ollama pull` commands to run later. Re-running attaches to a pull that is still going.
+
+If something fails, the installers warn and continue instead of stopping; the final summary (and the `setup` verification table on Windows) shows what needs a re-run.
+
 ## Supported harnesses and systems
 
 | Harness | Windows 10/11 | macOS | Details |
@@ -45,7 +49,7 @@ The base installer (`install.ps1` / `install.sh`) owns the shared stack; the Cur
 ## Branches
 
 - `main` is the shared configuration.
-- `comet` is `main` plus personal settings (the Comet browser fallback and a Claude model preference). A workflow merges every push to `main` into `comet`, so it never falls behind.
+- `comet` is `main` plus the Comet browser fallback (the `bin/comet-*` launchers and the two fallback servers in `mcptoon/config.json`). The Claude model preference (`opusplan` with an Opus advisor) is in `main`, so both branches ship it. A workflow merges every push to `main` into `comet`, so it never falls behind.
 - `.config-branch` names the branch a ZIP download should become a git checkout of, so `config-sync` updates keep working.
 
 ## What the stack does

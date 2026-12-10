@@ -2,16 +2,21 @@
 
 <!-- handoff:narrative:begin -->
 ## Where I stopped
-- Integrated billion-context (bili) repo-wide: npm pin, mcptoon fold (`bin/bili-mcp`), Claude nest via caveman, OpenCode native plugin, Cursor via mcptoon. Claude defaults: `model: opusplan`, `advisorModel: opus`.
-- Branch `feat/billion-context` ready to ship (PR → main → comet sync).
+- 2026-12-10: repo reset to main and cleaned (only `main` and `comet` branches). `comet` was rewritten as one commit on top of main to remove an unrelated project's note that had been published there; no other branch or PR ref ever contained it.
+- Branch `fix/install-hardening` (one PR): installer/updater/CI hardening from a full audit. No dead proxy URL in the settings template, no fatal abort points, background Ollama pull with a final wait (`bin/ollama-setup`), Windows spaced-home and Git Bash fixes, updater survives upstream failures (exit 3), CI parses all scripts and guards `_raw/`/`_meta/`.
+- Vault scope rule: only claude-config notes may live in this public repo (`.agent/memory/vault-scope-claude-config-only.md`). The global obsidian-wiki vault now points outside any repo; a gitignored `.env` here (not yet written, see below) sets it back for claude-config sessions.
+- billion-context (bili) shipped repo-wide earlier (PR #30); mcptoon venv was once repaired with mcptoon==0.8.41.
 
 ## Next steps
-1. Merge PR; run `config-sync apply --harnesses claude` (or full apply) on this machine and restart Claude Code.
-2. Optionally refresh Cursor/OpenCode the same way so they pick up the new mcptoon `bili` server.
-3. Verify: `mcptoon doctor`; Claude settings show bili-wrapped `ANTHROPIC_BASE_URL`; no direct `mcpServers.bili` in `~/.claude.json`.
+1. Review and approve the PR (the main ruleset needs owner approval); after merge confirm Sync comet branch and check pass on both branches. (comet's xport.py already got its lost SKILL_SKIP definition back.)
+2. Run `gh workflow run "Update stack tools"` once to confirm the new action versions and exit-3 handling.
+3. Create the repo-local `.env` (guard-pack blocks the agent): `OBSIDIAN_VAULT_PATH="C:\Users\User\projects\claude-config"`.
+4. Ask GitHub Support to purge cached views of the rewritten comet history (old commits stay reachable by URL until GitHub's GC; the SHAs are in the maintainer's notes, not in this repo).
+5. Fully quit/reopen Claude Code; `mcptoon doctor` may flag bili until its lane runs.
 
 ## Open decisions
-- Cursor IDE model traffic is not auto-nested through bili (subscription channel); only MCP tools via gateway unless Override Base URL is set by hand.
+- Cursor IDE model traffic stays on the Cursor channel (MCP tools via gateway unless Override Base URL is set by hand).
+- Not done on purpose: Linux support, unpinned `@latest`/winget installs, brew versions are not enforced at install.
 <!-- handoff:narrative:end -->
 
 <!-- handoff:auto:begin -->

@@ -52,19 +52,22 @@
     {
       "package": "@upstash/context7-mcp",
       "files": [
-        "mcptoon/config.json"
+        "mcptoon/config.json",
+        ".agent/mcp-servers.json"
       ]
     },
     {
       "package": "@playwright/mcp",
       "files": [
-        "mcptoon/config.json"
+        "mcptoon/config.json",
+        ".agent/mcp-servers.json"
       ]
     },
     {
       "package": "chrome-devtools-mcp",
       "files": [
-        "mcptoon/config.json"
+        "mcptoon/config.json",
+        ".agent/mcp-servers.json"
       ]
     }
   ],
