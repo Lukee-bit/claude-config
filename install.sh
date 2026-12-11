@@ -121,10 +121,10 @@ say "Lightpanda (primary browser, Chrome is the fallback)"
 if [ $DRY -eq 0 ] && [ ! -x "$HOME/.local/bin/lightpanda" ]; then
   case "$(uname -m)" in arm64) LP=lightpanda-aarch64-macos;; *) LP=lightpanda-x86_64-macos;; esac
   mkdir -p "$HOME/.local/share/lightpanda" "$HOME/.local/bin"
-  fetch "https://github.com/lightpanda-io/browser/releases/download/1.0.7/$LP" "$HOME/.local/share/lightpanda/$LP"
+  fetch "https://github.com/lightpanda-io/browser/releases/download/1.0.8/$LP" "$HOME/.local/share/lightpanda/$LP"
   chmod +x "$HOME/.local/share/lightpanda/$LP"; xattr -d com.apple.quarantine "$HOME/.local/share/lightpanda/$LP" 2>/dev/null || true
   ln -sf "$HOME/.local/share/lightpanda/$LP" "$HOME/.local/bin/lightpanda"
-else echo "  would install lightpanda 1.0.7 from GitHub releases (or already present)"; fi
+else echo "  would install lightpanda 1.0.8 from GitHub releases (or already present)"; fi
 say "FigCraft CLI + MCP server (design; the app itself is a manual download from the figcraft releases page)"
 if [ $DRY -eq 0 ] && [ ! -x "$HOME/.artcraft/bin/figcraft-cli" ]; then
   FT=$(mktemp -d); mkdir -p "$HOME/.artcraft/bin"

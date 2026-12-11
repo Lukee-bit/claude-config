@@ -111,7 +111,7 @@
         "-y"
       ],
       "args": [
-        "@playwright/mcp@0.0.86",
+        "@playwright/mcp@0.0.87",
         "--cdp-endpoint",
         "http://127.0.0.1:9222",
         "--isolated"
@@ -151,7 +151,7 @@
         "-y"
       ],
       "args": [
-        "@playwright/mcp@0.0.86",
+        "@playwright/mcp@0.0.87",
         "--browser",
         "chrome"
       ]
