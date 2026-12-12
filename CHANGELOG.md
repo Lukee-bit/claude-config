@@ -22,6 +22,12 @@ Each entry says what changed and whether anything needs doing beyond the re-run 
 
 ## 2026-11-17 comet branch
 - Main plus the Comet fallback: `playwright-fallback` / `chrome-devtools-fallback` attach to the real Comet profile (port 9223) via `bin/comet-*`. Merge main into this branch after each main change: `git merge origin/main`.
+## 2026-12-12 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @fission-ai/openspec 2.4.0 -> 2.4.1; npm agent-device 0.22.1 -> 0.22.4; npm context-mode 2.2.14 -> 2.2.17; uv mcptoon 0.8.51 -> 0.8.52
+- Skills synced: 5 (brand, ui-ux-pro-max, mcptoon, agent-desktop, agent-device)
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
 ## 2026-12-11 Stack tools refreshed from upstream
 - Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
 - Version bumps: npm @astryxdesign/cli 0.7.22 -> 0.7.23; npm @fission-ai/openspec 2.3.0 -> 2.4.0; npm agent-device 0.22.0 -> 0.22.1; npm context-mode 2.2.12 -> 2.2.14; uv obsidian-wiki 2026.12.4 -> 2026.12.5; brew gh 2.106.1 -> 2.107.0; brew pnpm 12.28.0 -> 12.29.0; npx @playwright/mcp -> 0.0.87; release lightpanda-macos -> 1.0.8
