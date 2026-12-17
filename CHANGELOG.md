@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-17 mcpfs-export on Windows, updater gated by the static check
+- `mcpfs-export` now resolves a bare program name through PATH and PATHEXT, so `-- fast-anything mcp` works against npm `.cmd` shims on Windows. `mcpfs.yml` tests it with a demo shim on all three OSes.
+- `update-stack-tools` writes full 40-char shas for cargo git pins (the 7-char one turned `check` red on main and comet).
+- The daily updater workflow now runs `windows/check-render.py`, `bash -n install.sh` and `py_compile` before it commits, so a bad pin never lands on main.
+- README and `windows/README.md` list fast-anything, cli-hub, 100x, rune, mcpfs-export and icm-architect, with the Windows gotchas.
+
 ## 2026-12-10 Six new tools: fast-anything, rune, mcpfs, CLI-Anything hub, 100x, icm-architect
 - MCP servers behind mcptoon: 19 to 21 (`fast-anything`, `rune` via `bin/rune-mcp`). The gateway keeps schemas out of context.
 - Installed from pins: `@el4cteo/fast-anything` (npm), `cli-anything-hub` (uv; `CLI_HUB_NO_ANALYTICS=1` set in Claude env), `100x` CLI (npm from a pinned clone, needs Node 22+; the installer never runs `100x install`), `rune` (cargo, `tools/cargo-git.txt`, only if Rust is present).

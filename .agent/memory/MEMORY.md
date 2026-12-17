@@ -13,3 +13,4 @@ _(one line per memory file: `- [Title](file.md) - hook`)_
 - [New tools install rules](new-tools-install-rules.md) - never run `100x install`; cli-hub telemetry off; rune/mcpfs-export are cargo-gated
 
 - [Call bili tools through mcptoon](bili-tools-via-mcptoon.md) - no plain compress tool; use mcptoon_call bili_compress
+- [Cargo pins use full sha](updater-cargo-pin-full-sha.md) - cargo-git.txt needs 40-hex; updater passes full=True

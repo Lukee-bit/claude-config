@@ -58,6 +58,12 @@ jobs:
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]
 
+      - name: Validate before committing (same static check CI runs)
+        run: |
+          python3 windows/check-render.py
+          bash -n install.sh
+          python3 -m py_compile bin/update-stack-tools
+
       - name: Commit and push if changed
         run: |
           if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]; then
