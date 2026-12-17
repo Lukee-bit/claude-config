@@ -2,32 +2,32 @@
 
 <!-- handoff:narrative:begin -->
 ## Where I stopped
-- 2026-12-10: repo reset to main and cleaned (only `main` and `comet` branches). `comet` was rewritten as one commit on top of main to remove an unrelated project's note that had been published there; no other branch or PR ref ever contained it.
-- Branch `fix/install-hardening` (one PR): installer/updater/CI hardening from a full audit. No dead proxy URL in the settings template, no fatal abort points, background Ollama pull with a final wait (`bin/ollama-setup`), Windows spaced-home and Git Bash fixes, updater survives upstream failures (exit 3), CI parses all scripts and guards `_raw/`/`_meta/`.
-- Vault scope rule: only claude-config notes may live in this public repo (`.agent/memory/vault-scope-claude-config-only.md`). The global obsidian-wiki vault now points outside any repo; a gitignored `.env` here (not yet written, see below) sets it back for claude-config sessions.
-- billion-context (bili) shipped repo-wide earlier (PR #30); mcptoon venv was once repaired with mcptoon==0.8.41.
+- PR #33 (branch `feat/add-agent-tools`, awaiting user merge) adds fast-anything, rune, mcpfs (via `tools/mcpfs-export` overlay), CLI-Anything hub, 100x, icm-architect. mcptoon now 21 servers. comet merge-tree check: no conflicts.
+- Installer ran on this PC: new CLIs present (rune, fast-anything, cli-hub, 100x, mcpfs-export). Ollama models ready.
+- BROKEN on this machine: `uv tool install mcptoon==0.8.50` failed mid-run (running gateway locked the uv tools/mcptoon/Scripts dir), leaving mcptoon without its package. Installers now skip a pinned uv tool already present (in PR).
+- Not done: folding new skills into the mcptoon catalog (`tools/folded-skills.txt` + `skillOverrides`), because it needs a working `mcptoon skills resolve` probe; Cursor/OpenCode installers not re-run; mcpfs.yml not yet run in CI.
 
 ## Next steps
-1. Review and approve the PR (the main ruleset needs owner approval); after merge confirm Sync comet branch and check pass on both branches. (comet's xport.py already got its lost SKILL_SKIP definition back.)
-2. Run `gh workflow run "Update stack tools"` once to confirm the new action versions and exit-3 handling.
-3. Create the repo-local `.env` (guard-pack blocks the agent): `OBSIDIAN_VAULT_PATH="C:\Users\User\projects\claude-config"`.
-4. Ask GitHub Support to purge cached views of the rewritten comet history (old commits stay reachable by URL until GitHub's GC; the SHAs are in the maintainer's notes, not in this repo).
-5. Fully quit/reopen Claude Code; `mcptoon doctor` may flag bili until its lane runs.
+1. Close Claude Code/Cursor/OpenCode, run `uv tool install --force mcptoon==0.8.50`, then `mcptoon doctor` (expect 21 servers, 0 issues).
+2. Merge PR #33; watch `check`, `mcpfs`, `sync-comet`, `update-stack-tools` runs; then `gh workflow run "Update stack tools"`.
+3. Run `mcptoon skills resolve "<query>" --k 4` for 100x, icm-architect, fast-anything, cli-hub-meta-skill, rune-ui; add only skills ranking 1st/2nd to `tools/folded-skills.txt` and `skillOverrides` in `claude/settings.json`.
+4. Re-run the Cursor and OpenCode installers (`setup/setup.ps1`) so they pick up the 21-server config.
 
 ## Open decisions
-- Cursor IDE model traffic stays on the Cursor channel (MCP tools via gateway unless Override Base URL is set by hand).
-- Not done on purpose: Linux support, unpinned `@latest`/winget installs, brew versions are not enforced at install.
+- Fold the new skills (saves tokens) or leave them always-listed: recommend folding after the probe.
+- `bin/check-vault-notes` + pre-commit hook were skipped as redundant with the `check.yml` allowlist guard.
 <!-- handoff:narrative:end -->
 
 <!-- handoff:auto:begin -->
-## Auto status (2026-11-21 21:37)
-- branch: `feat/lukes-skills-tools`
-- uncommitted files: 18
+## Auto status (2026-12-10 05:36)
+- branch: `feat/add-agent-tools`
+- uncommitted files: 67
 - recent commits:
-  - 7f8f986 agent-handoff now comes from Luke's skills (#22)
-  - 6cea39d Docs: rebrand to Luke's claude-config and refresh the README (#21)
-  - 811700e One-click installer (Install.cmd / Install.command) + install fixes (#20)
-  - 5764073 Windows: match user mcptoon entry to project scope; link obsidian-skills from new upstream path (#19)
-  - c88e4fa install.ps1: fix regex that wrote config-repo (invalid '\' pattern aborted the final step) (#18)
+  - 026067c Add fast-anything, rune, mcpfs, CLI-Anything hub, 100x and icm-architect
+  - 2452f13 chore(stack): refresh tools and skills from upstream
+  - 4834a28 Harden installers, updater and CI; keep other projects out of this public repo (#32)
+  - 5c3e4bf chore(stack): refresh tools and skills from upstream
+  - ae7bc2a chore(stack): refresh tools and skills from upstream
 - OpenSpec active changes: none
+- edited last session (no summary): windows\render.py, _raw\2026-11-21-claude-config-audit-gotchas-2.md, .agent\handoff.md
 <!-- handoff:auto:end -->
