@@ -2,22 +2,20 @@
 
 <!-- handoff:narrative:begin -->
 ## Where I stopped
-- PR #33 merged (squash 4387d57): fast-anything, rune, mcpfs (via `tools/mcpfs-export` overlay), CLI-Anything hub, 100x, icm-architect, skills `rune-ui` + `mcpfs-export`. mcptoon = 21 servers.
-- mcptoon repaired on this PC (uv env deleted, `uv tool install --force mcptoon==0.8.53`); `mcptoon doctor` 27 checks, 0 issues. All new CLIs run; `fast-anything_fast_doctor` works via gateway; `rune_rune_windows` returns a clean "no inspect pipe" error (needs a running rune app, expected).
-- Cursor and OpenCode installers re-run with `-NoTools`: Cursor mcp.json written; OpenCode has mcptoon + caveman + gsd and the billion-context plugin. Restart both to load.
-- `check` went RED on main and comet: the daily updater wrote a 7-char sha to `tools/cargo-git.txt`, but `windows/check-render.py` needs 40 hex. Fix is PR #34 (`fix/cargo-full-sha`, `bin/update-stack-tools` git_sha full=True, file repinned to fe288ae75df8...). Its `check` passes; it is NOT merged yet.
-- install.ps1 now skips mcptoon while it runs and warns if it ends up broken; install.sh only skips an already-present pin.
-- Skill folding NOT done: `mcptoon skills resolve` does not rank the new skills 1st/2nd (they are not in the folded catalog index), so they stay always-listed by decision.
+- Merged to main: PR #33 (fast-anything, rune, mcpfs via `tools/mcpfs-export`, CLI-Anything hub, 100x, icm-architect, skills `rune-ui` + `mcpfs-export`; mcptoon = 21 servers), #34 (updater writes full 40-char shas for cargo pins), #35 (mcpfs shim fix, updater gated by `windows/check-render.py`, docs). `check`, `mcpfs-export`, `Sync comet branch` and `Update stack tools` were green on main and comet after that.
+- Open PR #36 (`docs/source-repos-and-bootstrap`, `check` green, no comet conflicts): README `Source repositories` and `Skill sources` now list every installed tool; new-project section is a table; `bin/index-bootstrap` also builds the jCodeMunch index (its own SessionStart hook only fires on compact|resume|fork). Waiting for the user to squash merge. This handoff refresh rides in the same PR.
+- This PC: mcptoon 0.8.53 repaired and healthy (27 checks, 0 issues, 21 servers). All new CLIs run. Installed rune is f15e6e9; the pin is fe288ae, so the next `install.ps1` run rebuilds it.
+- First-run policy: agent-handoff, vault-bootstrap, spec-bootstrap, index-bootstrap (codegraph + jCodeMunch) run automatically in Claude Code, Cursor and OpenCode. fast-anything, 100x, rune and Kwipu are deliberately manual (their init writes into the project or runs long); README explains.
+- Skill folding not done by decision: `mcptoon skills resolve` does not rank the new skills 1st/2nd, so they stay always-listed.
 
 ## Next steps
-1. Merge PR #34, then `gh run list` until `check` is green on main, then `gh workflow run "Update stack tools"` and confirm it stays green and comet syncs (`Sync comet branch`).
-2. Fully quit and restart Claude Code, Cursor, OpenCode; run `mcptoon doctor`.
-3. Optional: fold new skills only after adding them to the catalog roots and a resolve probe ranks them 1st/2nd (`tools/folded-skills.txt` + `skillOverrides` in `claude/settings.json`).
-4. Unmerged local edits: none besides stat-dirty `skills/*` EOL churn (ignore, do not commit).
+1. After #36 merges: `gh run list` until `check` is green on main and comet synced, then `gh workflow run "Update stack tools"` and confirm it stays green.
+2. Rerun `pwsh ./install-opencode.ps1 -NoTools` (it never finished on this PC) and restart Claude Code, Cursor, OpenCode; run `mcptoon doctor`.
+3. Never close harnesses mid-install: `uv tool install --force mcptoon` fails while the gateway runs (install.ps1 now skips it and warns).
+4. Optional: fold new skills only after a resolve probe ranks them 1st/2nd (`tools/folded-skills.txt` + `skillOverrides` in `claude/settings.json`).
 
 ## Open decisions
-- Rune is pinned to upstream HEAD fe288ae; installed binary is f15e6e9. Next install rebuilds it. Recommend letting it.
-- obsidian-wiki todo t4 can be marked done after PR #34 merges.
+- None for the repo. Account-side todos remain in obsidian-wiki (t1 GitKraken/github plugins in claude.ai settings, t2 revoke github-direct token, t3 stale PR #8 note).
 <!-- handoff:narrative:end -->
 
 <!-- handoff:auto:begin -->

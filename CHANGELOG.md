@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-18 Every tool listed, jCodeMunch indexes new workspaces
+- `bin/index-bootstrap` now also builds the jCodeMunch index (`jcodemunch-mcp index --no-ai-summaries`, incremental). Its own SessionStart hook only fires on compact, resume and fork, so a new workspace stayed unindexed until an agent asked. Claude Code, Cursor and OpenCode all call this script.
+- README: `Source repositories` and `Skill sources` now list every tool the repo installs (fast-anything, CLI-Anything hub, 100x, icm-architect, rune, mcpfs and mcpfs-export, lightpanda-windows-port, ScanCode, agent-desktop, agent-device, Expo skills, react-native-best-practices, karpathy-guidelines). `What happens in a new project` is now a table that also says which tools are deliberately not auto-initialized and why.
+
 ## 2026-12-17 mcpfs-export on Windows, updater gated by the static check
 - `mcpfs-export` now resolves a bare program name through PATH and PATHEXT, so `-- fast-anything mcp` works against npm `.cmd` shims on Windows. `mcpfs.yml` tests it with a demo shim on all three OSes.
 - `update-stack-tools` writes full 40-char shas for cargo git pins (the 7-char one turned `check` red on main and comet).
