@@ -35,7 +35,7 @@ Maps V2 plugin events to the repo's Claude hook contracts, spawning the same scr
 - `tool.execute.after` (edit-class tools) → `~/.claude-tools/bin/agent-handoff tool` (edit log) + `jcodemunch-mcp hook-posttooluse` (background reindex).
 - `session.prompt` → `agent-handoff prompt` nudge (delivered with the next request, caveman-native's pending pattern).
 - `session.context` → inject the `.agent/handoff.md` + `.agent/memory/MEMORY.md` excerpt into every model request.
-- `session.created` → `agent-handoff init` + `vault-bootstrap` + `spec-bootstrap` + `index-bootstrap` (each idempotent, self-filtering; via Git Bash on Windows, with `CLAUDE_PROJECT_DIR`).
+- `session.created` → `agent-handoff init` + `vault-bootstrap` + `spec-bootstrap` + `index-bootstrap` (codegraph and jCodeMunch indexes; each idempotent, self-filtering; via Git Bash on Windows, with `CLAUDE_PROJECT_DIR`).
 - `session.deleted` → `agent-handoff end` (snapshot + detached summary).
 
 Opt out of the session-start bootstraps with `CLAUDE_CONFIG_OC_BOOTSTRAP=0`.

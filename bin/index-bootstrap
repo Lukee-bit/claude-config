@@ -23,4 +23,7 @@ if [ -d "$dir/.codegraph" ]; then
 else
   ( nohup codegraph init -y "$dir" </dev/null >/dev/null 2>&1 & )
 fi
+# jCodeMunch has no startup hook of its own (its SessionStart entry only matches compact|resume|fork), so a new
+# workspace stays unindexed until an agent asks. Incremental, so safe on every start; no AI summaries (no API cost).
+command -v jcodemunch-mcp >/dev/null 2>&1 && ( nohup jcodemunch-mcp index --no-ai-summaries "$dir" </dev/null >/dev/null 2>&1 & )
 exit 0
