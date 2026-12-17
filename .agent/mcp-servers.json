@@ -86,7 +86,7 @@
       ],
       "args": [
         "-y",
-        "@upstash/context7-mcp@4.9.8"
+        "@upstash/context7-mcp@4.9.14"
       ]
     },
     "lightpanda": {
@@ -116,7 +116,7 @@
         "-y"
       ],
       "args": [
-        "@playwright/mcp@0.0.86",
+        "@playwright/mcp@0.0.87",
         "--cdp-endpoint",
         "http://127.0.0.1:9222",
         "--isolated"

@@ -27,6 +27,54 @@
 Newest first. `config-sync` shows these lines to Claude when the repo moves ahead of what is installed; `/config-update` applies them.
 Each entry says what changed and whether anything needs doing beyond the re-run installer (`config-sync apply` does the re-run).
 
+## 2026-12-17 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @astryxdesign/cli 0.7.26 -> 0.7.27; uv jcodemunch-mcp 1.108.546 -> 1.108.554; brew gh 2.107.0 -> 2.108.0; brew ollama 0.40.22 -> 0.40.23; npx @upstash/context7-mcp -> 4.9.14
+- Skills synced: 2 (brand, ui-ux-pro-max)
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
+## 2026-12-16 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm agent-device 0.22.4 -> 0.22.5; npm context-mode 2.2.20 -> 2.2.21; uv jcodemunch-mcp 1.108.544 -> 1.108.546; brew rtk 1.3.0 -> 1.4.0; npx @upstash/context7-mcp -> 4.9.13
+- Skills synced: 3 (ui-ux-pro-max, agent-desktop, agent-device)
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
+## 2026-12-16 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @astryxdesign/cli 0.7.25 -> 0.7.26; uv jcodemunch-mcp 1.108.541 -> 1.108.544; uv mcptoon 0.8.52 -> 0.8.53; uv specify-cli 1.5.0 -> 1.5.1; git Kwipu 9fee13a -> 953aba1; npx @upstash/context7-mcp -> 4.9.11
+- Skills synced: 2 (design, ui-ux-pro-max)
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
+## 2026-12-15 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @astryxdesign/cli 0.7.24 -> 0.7.25; npm context-mode 2.2.19 -> 2.2.20; uv jcodemunch-mcp 1.108.538 -> 1.108.541; release lightpanda-macos -> 1.0.9
+- Skills synced: 2 (ui-ux-pro-max, llm-wiki)
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
+## 2026-12-13 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @astryxdesign/cli 0.7.23 -> 0.7.24; npm context-mode 2.2.17 -> 2.2.19; uv jcodemunch-mcp 1.108.536 -> 1.108.538; brew ollama 0.40.21 -> 0.40.22
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
+## 2026-12-12 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @fission-ai/openspec 2.4.0 -> 2.4.1; npm agent-device 0.22.1 -> 0.22.4; npm context-mode 2.2.14 -> 2.2.17; uv mcptoon 0.8.51 -> 0.8.52
+- Skills synced: 5 (brand, ui-ux-pro-max, mcptoon, agent-desktop, agent-device)
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
+## 2026-12-11 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @astryxdesign/cli 0.7.22 -> 0.7.23; npm @fission-ai/openspec 2.3.0 -> 2.4.0; npm agent-device 0.22.0 -> 0.22.1; npm context-mode 2.2.12 -> 2.2.14; uv obsidian-wiki 2026.12.4 -> 2026.12.5; brew gh 2.106.1 -> 2.107.0; brew pnpm 12.28.0 -> 12.29.0; npx @playwright/mcp -> 0.0.87; release lightpanda-macos -> 1.0.8
+- Skills synced: 5 (composition-patterns, react-best-practices, react-native-skills, react-view-transitions, vercel-optimize)
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
+## 2026-12-10 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm agent-device 0.21.48 -> 0.22.0; npm context-mode 2.2.11 -> 2.2.12; uv jcodemunch-mcp 1.108.535 -> 1.108.536; uv mcptoon 0.8.49 -> 0.8.51; npx @upstash/context7-mcp -> 4.9.9
+- Skills synced: 2 (ui-ux-pro-max, agent-device)
+- Skipped (upstream lookup failed, old pin kept): git lukes-skills: HTTP Error 503: Service Unavailable
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
 ## 2026-12-10 Stack tools refreshed from upstream
 - Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
 - Version bumps: npm agent-desktop 1.4.0 -> 1.4.1; uv mcptoon 0.8.48 -> 0.8.49; uv semgrep 1.188.0 -> 1.189.0; uv specify-cli 1.4.9 -> 1.5.0; npx @upstash/context7-mcp -> 4.9.8; npx @playwright/mcp -> 0.0.86; npx chrome-devtools-mcp -> 1.16.0
