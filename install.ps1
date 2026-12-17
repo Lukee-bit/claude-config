@@ -72,7 +72,13 @@ if (-not $NoTools) {
     $spec = Uv-Spec $t
     # A running tool (the mcptoon gateway) locks its own files: reinstalling it mid-session breaks it. Skip when the pin is already there.
     if ($uvPin.ContainsKey($t) -and ((uv tool list 2>$null) -match "^$([regex]::Escape($t)) v$([regex]::Escape($uvPin[$t]))\s*$")) { Write-Host "  present: $spec"; continue }
+    # Windows locks the files of a running tool; uv then fails after half-removing it. Skip and say how to finish.
+    if ($t -eq 'mcptoon' -and (Get-Process mcptoon -ErrorAction SilentlyContinue)) { Write-Host "  skipped: mcptoon is running. Close Claude Code, Cursor and OpenCode, then re-run to move to $spec."; continue }
     Run { uv tool install --force $spec } "uv tool install $spec"; Warn-Exit "uv tool install $spec"
+    if ($t -eq 'mcptoon') {
+      mcptoon --version *> $null
+      if ($LASTEXITCODE -ne 0) { Write-Host "  warning: mcptoon is broken after the install. Close every harness, then: uv tool install --force $spec" }
+    }
   }
   $serena = Uv-Spec serena-agent
   Run { uv tool install --force -p 3.13 $serena } "uv tool install -p 3.13 $serena"; Warn-Exit "uv tool install $serena"
