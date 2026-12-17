@@ -11,7 +11,9 @@
     },
     "fallow": {
       "transport": "stdio",
-      "command": "npx",
+      "command": [
+        "npx.cmd"
+      ],
       "args": [
         "--yes",
         "--package",
@@ -22,21 +24,23 @@
     "kwipu": {
       "transport": "stdio",
       "command": [
-        "$HOME/.claude-tools/bin/kwipu-mcp"
+        "C:/Program Files/Git/bin/bash.exe",
+        "C:/Users/User/.claude-tools/bin/kwipu-mcp"
       ],
       "args": []
     },
     "mcp-obsidian": {
       "transport": "stdio",
       "command": [
-        "$HOME/.claude-tools/bin/mcp-obsidian-run"
+        "C:/Program Files/Git/bin/bash.exe",
+        "C:/Users/User/.claude-tools/bin/mcp-obsidian-run"
       ],
       "args": []
     },
     "lumen": {
       "transport": "stdio",
       "command": [
-        "$HOME/.local/bin/lumen",
+        "C:/Users/User/.local/bin/lumen.exe",
         "stdio"
       ],
       "args": []
@@ -44,7 +48,7 @@
     "figcraft": {
       "transport": "stdio",
       "command": [
-        "$HOME/.artcraft/bin/figcraft-cli",
+        "C:/Users/User/.artcraft/bin/figcraft-cli.exe",
         "mcp"
       ],
       "args": []
@@ -52,7 +56,7 @@
     "shadcn": {
       "transport": "stdio",
       "command": [
-        "npx",
+        "npx.cmd",
         "-y"
       ],
       "args": [
@@ -63,31 +67,32 @@
     "fig-mcp": {
       "transport": "stdio",
       "command": [
-        "/opt/homebrew/bin/fig-mcp"
+        "fig-mcp.cmd"
       ],
       "args": []
     },
     "codegraph": {
       "transport": "stdio",
       "command": [
-        "$HOME/.claude-tools/bin/codegraph-run"
+        "C:/Program Files/Git/bin/bash.exe",
+        "C:/Users/User/.claude-tools/bin/codegraph-run"
       ],
       "args": []
     },
     "context7": {
       "transport": "stdio",
       "command": [
-        "npx"
+        "npx.cmd"
       ],
       "args": [
         "-y",
-        "@upstash/context7-mcp@4.9.14"
+        "@upstash/context7-mcp@4.9.8"
       ]
     },
     "lightpanda": {
       "transport": "stdio",
       "command": [
-        "$HOME/.local/bin/lightpanda",
+        "C:/Users/User/.local/bin/lightpanda.exe",
         "mcp"
       ],
       "args": []
@@ -95,7 +100,7 @@
     "chrome-devtools": {
       "transport": "stdio",
       "command": [
-        "npx",
+        "npx.cmd",
         "-y"
       ],
       "args": [
@@ -107,11 +112,11 @@
     "playwright": {
       "transport": "stdio",
       "command": [
-        "npx",
+        "npx.cmd",
         "-y"
       ],
       "args": [
-        "@playwright/mcp@0.0.87",
+        "@playwright/mcp@0.0.86",
         "--cdp-endpoint",
         "http://127.0.0.1:9222",
         "--isolated"
@@ -120,7 +125,7 @@
     "serena": {
       "transport": "stdio",
       "command": [
-        "$HOME/.local/bin/serena",
+        "C:/Users/User/.local/bin/serena.exe",
         "start-mcp-server"
       ],
       "args": [
@@ -132,14 +137,15 @@
     "semgrep": {
       "transport": "stdio",
       "command": [
-        "$HOME/.claude-tools/bin/semgrep-mcp-run"
+        "C:/Program Files/Git/bin/bash.exe",
+        "C:/Users/User/.claude-tools/bin/semgrep-mcp-run"
       ],
       "args": []
     },
     "context-mode": {
       "transport": "stdio",
       "command": [
-        "/opt/homebrew/bin/context-mode",
+        "context-mode.cmd",
         "server"
       ],
       "args": []
@@ -147,21 +153,48 @@
     "playwright-fallback": {
       "transport": "stdio",
       "command": [
-        "$HOME/.claude-tools/bin/comet-playwright"
+        "npx.cmd",
+        "-y"
       ],
-      "args": []
+      "args": [
+        "@playwright/mcp@0.0.86",
+        "--browser",
+        "chrome"
+      ]
     },
     "chrome-devtools-fallback": {
       "transport": "stdio",
       "command": [
-        "$HOME/.claude-tools/bin/comet-chrome-devtools"
+        "npx.cmd",
+        "-y"
       ],
-      "args": []
+      "args": [
+        "chrome-devtools-mcp@1.16.0",
+        "--no-usage-statistics"
+      ]
     },
     "bili": {
       "transport": "stdio",
       "command": [
-        "$HOME/.claude-tools/bin/bili-mcp"
+        "C:/Program Files/Git/bin/bash.exe",
+        "C:/Users/User/.claude-tools/bin/bili-mcp"
+      ],
+      "args": []
+    },
+    "fast-anything": {
+      "transport": "stdio",
+      "command": [
+        "fast-anything.cmd"
+      ],
+      "args": [
+        "mcp"
+      ]
+    },
+    "rune": {
+      "transport": "stdio",
+      "command": [
+        "C:/Program Files/Git/bin/bash.exe",
+        "C:/Users/User/.claude-tools/bin/rune-mcp"
       ],
       "args": []
     }

@@ -291,6 +291,19 @@ def update_pins(manifest: dict, dry: bool) -> list[str]:
     if write_text(git_file, "\n".join(git_lines) + "\n", dry):
         changes.append("wrote tools/git-sources.txt")
 
+    # cargo git installs (cargo install --git URL --rev SHA CRATE), only run by installers when cargo exists
+    cargo_file = ROOT / "tools" / "cargo-git.txt"
+    old_cargo = old_pins(cargo_file, lambda l: (l.split()[0], l.split()[2]) if len(l.split()) >= 4 else None)
+    cargo_lines = ["# cargo install --git targets: name  url  pinned-commit  crate  (read by install.ps1 and install.sh)"]
+    for c in manifest.get("cargo_git") or []:
+        sha = soft(f"cargo {c['name']}", lambda c=c: git_sha(c["repo"], c.get("ref", "HEAD")), old_cargo.get(c["name"]))
+        if not sha:
+            continue
+        cargo_lines.append(f"{c['name']} https://github.com/{c['repo']} {sha} {c['crate']}")
+        add(bump("cargo", c["name"], old_cargo.get(c["name"]), sha))
+    if manifest.get("cargo_git") and write_text(cargo_file, "\n".join(cargo_lines) + "\n", dry):
+        changes.append("wrote tools/cargo-git.txt")
+
     # npx pins (mcptoon/config.json and the portable .agent/mcp-servers.json export)
     for pin in manifest.get("npx_pins") or []:
         pkg = pin["package"]

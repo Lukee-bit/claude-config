@@ -37,9 +37,16 @@ def main() -> int:
             if cm:
                 assert (cm["command"] + cm.get("args", [])).count("server") <= 1, f"doubled server argument: {cm}"
 
+            assert {"fast-anything", "rune"} <= set(servers), "fast-anything and rune must stay in the gateway"
+            assert "100x install" not in json.dumps(servers), "never run 100x install"
+
             mcps = render("mcpservers", home, tmp / "p.json")
             assert not any("__HOME__" in json.dumps(s) for s in mcps.values()), "placeholder left in mcpServers"
             print(f"ok: {home!r}: {len(cmds)} hooks, {len(servers)} mcptoon servers")
+    for line in (ROOT / "tools" / "cargo-git.txt").read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            parts = line.split()
+            assert len(parts) == 4 and re.fullmatch(r"[0-9a-f]{40}", parts[2]), f"bad cargo-git line: {line}"
     return 0
 
 

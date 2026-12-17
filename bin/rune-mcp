@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Rune inspector MCP for mcptoon: `rune inspect --socket <S> mcp`.
+# The socket is the one a running Rune app was started with (--inspect-socket). Set RUNE_INSPECT_SOCKET to it;
+# without a live app the server still starts and lists its tools, and calls fail until the app is up.
+# Unix: socket path. Windows: named pipe such as \\.\pipe\rune-inspect.
+set -euo pipefail
+. "$(dirname "$0")/_platform.sh" 2>/dev/null || true
+RUNE="$(command -v rune || true)"
+[ -n "$RUNE" ] || RUNE="$HOME/.cargo/bin/rune"
+[ -x "$RUNE" ] || [ -x "$RUNE.exe" ] || { echo "rune-mcp: rune is not installed (cargo install --git https://github.com/anomalyco/rune rune-cli)" >&2; exit 127; }
+SOCK="${RUNE_INSPECT_SOCKET:-}"
+if [ -z "$SOCK" ]; then
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) SOCK='\\.\pipe\rune-inspect' ;;
+    *) SOCK="${TMPDIR:-/tmp}/rune-inspect.sock" ;;
+  esac
+fi
+exec "$RUNE" inspect --socket "$SOCK" mcp
