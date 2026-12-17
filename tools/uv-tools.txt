@@ -1,9 +1,9 @@
-jcodemunch-mcp v1.108.554
+jcodemunch-mcp v1.108.557
 mcp-obsidian v0.2.3
 mcptoon v0.8.53
 obsidian-wiki v2026.12.5
 scancode-toolkit v33.0.0
-semgrep v1.189.0
+semgrep v1.190.0
 serena-agent v2.1.0
 specify-cli v1.5.1
 cli-anything-hub v0.4.1
