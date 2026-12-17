@@ -98,14 +98,14 @@ def brew_latest(name: str) -> str:
     return str(data["versions"]["stable"])
 
 
-def git_sha(repo: str, ref: str = "HEAD") -> str:
+def git_sha(repo: str, ref: str = "HEAD", full: bool = False) -> str:
     # Prefer gh; fall back to GitHub API.
     try:
         sha = run(["gh", "api", f"repos/{repo}/commits/{ref}", "--jq", ".sha"])
-        return sha[:7]
+        return sha if full else sha[:7]
     except Exception:
         data = http_json(f"https://api.github.com/repos/{repo}/commits/{ref}")
-        return str(data["sha"])[:7]
+        return str(data["sha"]) if full else str(data["sha"])[:7]
 
 
 def github_latest_tag(repo: str) -> str:
@@ -296,7 +296,7 @@ def update_pins(manifest: dict, dry: bool) -> list[str]:
     old_cargo = old_pins(cargo_file, lambda l: (l.split()[0], l.split()[2]) if len(l.split()) >= 4 else None)
     cargo_lines = ["# cargo install --git targets: name  url  pinned-commit  crate  (read by install.ps1 and install.sh)"]
     for c in manifest.get("cargo_git") or []:
-        sha = soft(f"cargo {c['name']}", lambda c=c: git_sha(c["repo"], c.get("ref", "HEAD")), old_cargo.get(c["name"]))
+        sha = soft(f"cargo {c['name']}", lambda c=c: git_sha(c["repo"], c.get("ref", "HEAD"), full=True), old_cargo.get(c["name"]))
         if not sha:
             continue
         cargo_lines.append(f"{c['name']} https://github.com/{c['repo']} {sha} {c['crate']}")
