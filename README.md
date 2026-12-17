@@ -77,6 +77,10 @@ The base installer (`install.ps1` / `install.sh`) owns the shared stack; the Cur
 | Agent and device control | agent-desktop, agent-device, orca-cli, orca-computer-use, orchestration skills | desktop/mobile GUI automation, Orca worktrees and workers |
 | Mobile and app skills | expo-animation, expo-design-system, expo-native-ui, expo-router, react-native-best-practices | Expo and React Native guidance |
 | Other skills and plugins | google-maps-scraper, karpathy-guidelines skills; frontend-design, playwright plugins | `playwright` stays on the deny list (browser policy) |
+| Agent-ready CLIs and code speed | fast-anything (npm, MCP `fast-anything` + skill), CLI-Anything hub (`cli-hub`, uv, meta-skill only), 100x (13 skills + CLI, npm from a pinned clone, Node 22+) | fast-anything profiles, ports and verifies code; `cli-hub` finds and installs agent-ready CLIs (telemetry off through `CLI_HUB_NO_ANALYTICS=1`); 100x workflows load from the skill catalog. The installer never runs `100x install` |
+| GUI automation | rune (cargo, MCP `rune` through `bin/rune-mcp`, skill `rune-ui`) | inspects and drives native UI; needs a running rune app, so tools answer "no inspect pipe" until then. Built only when Rust is installed |
+| MCP servers as files | mcpfs through `tools/mcpfs-export` (cargo, skill `mcpfs-export`) | upstream `openai/mcpfs` mounts over FUSE (Linux only); the overlay writes the same tree as real files on Windows, macOS and Linux, and each tool file runs the tool. Pinned in `tools/git-sources.txt`; `.github/workflows/mcpfs.yml` tests it on all three systems |
+| Memory architecture | icm-architect skill | designs layered workspace memory for agents (skill only) |
 | Design and web | figcraft (CLI + MCP, for real Figma files and FigCraft), fig-mcp, shadcn, playwright, chrome-devtools MCPs plus the design and Vercel skills in `skills/` | |
 
 ### Tool roles (one owner each, so nothing fights)
