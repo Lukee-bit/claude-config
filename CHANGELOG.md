@@ -37,6 +37,10 @@ Each entry says what changed and whether anything needs doing beyond the re-run 
 - Main plus the Comet fallback: `playwright-fallback` / `chrome-devtools-fallback` attach to the real Comet profile (port 9223) via `bin/comet-*`. Merge main into this branch after each main change: `git merge origin/main`.
 ## 2026-12-17 Stack tools refreshed from upstream
 - Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
+## 2026-12-17 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
 - Version bumps: npm @astryxdesign/cli 0.7.27 -> 0.7.28; npm agent-device 0.22.5 -> 0.22.6; npm @el4cteo/fast-anything 1.8.1 -> 3.0.0; uv jcodemunch-mcp 1.108.554 -> 1.108.557; uv semgrep 1.189.0 -> 1.190.0; git 100x-engineer-skill 56e6b1f -> b0a2278; npx @upstash/context7-mcp -> 4.9.14; npx @playwright/mcp -> 0.0.87; npx chrome-devtools-mcp -> 1.17.0
 - Skills synced: 3 (100x, 100x-setup, fast-anything)
 - Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
