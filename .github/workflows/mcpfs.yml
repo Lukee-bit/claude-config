@@ -44,3 +44,17 @@ jobs:
           result=$(bash "$out/tools/do_stuff" --foo 7)
           echo "$result"
           test "$result" = '{"foo":7}'
+      - name: Resolve a bare program name (Windows .cmd shims)
+        shell: bash
+        run: |
+          cd ../mcpfs
+          mkdir -p "$RUNNER_TEMP/shim"
+          if [ "$RUNNER_OS" = Windows ]; then
+            printf '@echo off\r\npython "%s" %%*\r\n' "$(cygpath -w "$PWD/tests/mcp_server.py")" > "$RUNNER_TEMP/shim/demo-mcp.cmd"
+          else
+            printf '#!/bin/sh\nexec python "%s" "$@"\n' "$PWD/tests/mcp_server.py" > "$RUNNER_TEMP/shim/demo-mcp"; chmod +x "$RUNNER_TEMP/shim/demo-mcp"
+          fi
+          export PATH="$RUNNER_TEMP/shim:$PATH"
+          out="$RUNNER_TEMP/out2"; mkdir -p "$out"
+          ./target/debug/mcpfs-export export stdio:// "$out" -- demo-mcp
+          test -f "$out/skills/org/demo/SKILL.md"

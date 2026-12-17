@@ -6,7 +6,7 @@
 //!   mcpfs-export invoke  TOOL_FILE [--pretty] [tool options]
 //!
 //! Shortcut: each `invoke` starts the server again, so servers with state between calls do not fit.
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -39,7 +39,40 @@ async fn run(args: &[OsString]) -> Result<bool> {
     }
 }
 
+/// Windows cannot spawn `foo.cmd`/`foo.exe` by bare name from Rust, so resolve the program after `--`
+/// through PATH and PATHEXT (npm and uv shims are `.cmd`). Unix already searches PATH.
+fn resolve_program(args: &[OsString]) -> Vec<OsString> {
+    let mut v = args.to_vec();
+    if !cfg!(windows) {
+        return v;
+    }
+    if let Some(i) = v.iter().position(|a| a == "--")
+        && let Some(found) = v.get(i + 1).and_then(|p| which(p))
+    {
+        v[i + 1] = found.into_os_string();
+    }
+    v
+}
+
+fn which(prog: &OsStr) -> Option<PathBuf> {
+    let name = prog.to_string_lossy();
+    if name.contains(['/', '\\']) {
+        return None;
+    }
+    let exts: Vec<String> = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into()).split(';').map(str::to_string).collect();
+    for dir in std::env::split_paths(&std::env::var_os("PATH")?) {
+        for ext in &exts {
+            let cand = dir.join(format!("{name}{ext}"));
+            if cand.is_file() {
+                return Some(cand);
+            }
+        }
+    }
+    None
+}
+
 async fn export(args: &[OsString]) -> Result<()> {
+    let args = &resolve_program(args);
     let (out, servers) = parse_mount(args)?;
     let out = out.to_path_buf();
     fs::create_dir_all(&out)?;

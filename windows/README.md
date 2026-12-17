@@ -23,7 +23,7 @@ pwsh ./install.ps1 -DryRun     # read what it will do
 pwsh ./install.ps1             # apply (-NoTools skips winget/uv/npm/ollama)
 ```
 
-Needs PowerShell 7, Git for Windows (Git Bash runs the scripts), Node, uv and Python 3 first.
+Needs PowerShell 7, Git for Windows (Git Bash runs the scripts), Node (22 or newer for 100x), uv and Python 3 first. Rust (`cargo`, from https://rustup.rs) is optional: with it the installer also builds rune and `mcpfs-export`; without it those two are skipped with a message.
 Existing files are backed up as `*.bak-YYYYMMDD`. After it finishes: restart Claude Code, run `mcptoon doctor` (0 issues; 21 servers). The installer also snapshots GSD into `~/.claude-tools/skill-catalog`, trims it to the `core` profile, links Candor, obsidian-wiki and `tools/folded-skills.txt` skills there with directory junctions, and registers the obsidian-wiki hooks (see CHANGELOG 2026-11-16).
 
 Optional surfaces after the base install: **Cursor** — `pwsh ./install-cursor.ps1` (see `cursor/README.md`); **OpenCode** — `pwsh ./install-opencode.ps1`.
@@ -36,6 +36,9 @@ Optional surfaces after the base install: **Cursor** — `pwsh ./install-cursor.
 - **Kwipu:** storage is one global directory shared by all vaults. The first graph build over a large vault takes hours; run `python ~/.claude-tools/bin/kwipu-build.py <vault>` outside MCP (a first build inside a tool call hits mcptoon's 30 s timeout). The venv is created with `UV_LINK_MODE=copy` (hardlinked files fail its path-security check).
 - **Lightpanda** has no official Windows build; the installer uses the unsigned community port `qidiai/lightpanda-windows-port` (portable-v0.2.5). Review it before trusting it.
 - **obsidian-wiki** timezone stays UTC unless `tzdata` is added to its uv tool.
+- **mcptoon is locked while a harness runs:** `uv tool install --force mcptoon` fails with "Access is denied" if Claude Code, Cursor or OpenCode has the gateway open, and can leave the tool half-removed. The installer skips mcptoon while it runs and warns if `mcptoon --version` fails afterwards. Repair: close all three, delete `%APPDATA%\uv\tools\mcptoon`, run `uv tool install --force mcptoon==<pin from tools/uv-tools.txt>`, then `mcptoon doctor`.
+- **rune and mcpfs-export:** rune tools answer "no inspect pipe" until a rune app is running (expected). `mcpfs-export export stdio:// OUTDIR -- fast-anything mcp` resolves npm and uv `.cmd` shims itself; run an exported tool with `echo {} | bash OUTDIR/tools/<tool>`.
+- **100x:** never run `100x install` (it writes into `~/.agents/skills`). The installer copies the skills and installs only the CLI. `cli-hub` telemetry is off through `CLI_HUB_NO_ANALYTICS=1` in `claude/settings.json`.
 - Version drift: this port was verified with context-mode 2.2.0, @caveman-ai/cli 4.1.0 and openspec 2.0.0 (see `windows/tools/npm-overrides.txt`); `tools/npm-global.txt` still pins the macOS snapshot.
 
 - **Background Ollama pull:** install.ps1 starts Ollama and the model pull first, in the background, and waits for it at the end (in/ollama-setup; log in ~/.claude-tools/ollama/pull.log). If it fails or the disk is short, the install still completes and prints the ollama pull commands to run later.

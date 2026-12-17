@@ -2,32 +2,34 @@
 
 <!-- handoff:narrative:begin -->
 ## Where I stopped
-- PR #33 (branch `feat/add-agent-tools`, awaiting user merge) adds fast-anything, rune, mcpfs (via `tools/mcpfs-export` overlay), CLI-Anything hub, 100x, icm-architect. mcptoon now 21 servers. comet merge-tree check: no conflicts.
-- Installer ran on this PC: new CLIs present (rune, fast-anything, cli-hub, 100x, mcpfs-export). Ollama models ready.
-- BROKEN on this machine: `uv tool install mcptoon==0.8.50` failed mid-run (running gateway locked the uv tools/mcptoon/Scripts dir), leaving mcptoon without its package. Installers now skip a pinned uv tool already present (in PR).
-- Not done: folding new skills into the mcptoon catalog (`tools/folded-skills.txt` + `skillOverrides`), because it needs a working `mcptoon skills resolve` probe; Cursor/OpenCode installers not re-run; mcpfs.yml not yet run in CI.
+- PR #33 merged (squash 4387d57): fast-anything, rune, mcpfs (via `tools/mcpfs-export` overlay), CLI-Anything hub, 100x, icm-architect, skills `rune-ui` + `mcpfs-export`. mcptoon = 21 servers.
+- mcptoon repaired on this PC (uv env deleted, `uv tool install --force mcptoon==0.8.53`); `mcptoon doctor` 27 checks, 0 issues. All new CLIs run; `fast-anything_fast_doctor` works via gateway; `rune_rune_windows` returns a clean "no inspect pipe" error (needs a running rune app, expected).
+- Cursor and OpenCode installers re-run with `-NoTools`: Cursor mcp.json written; OpenCode has mcptoon + caveman + gsd and the billion-context plugin. Restart both to load.
+- `check` went RED on main and comet: the daily updater wrote a 7-char sha to `tools/cargo-git.txt`, but `windows/check-render.py` needs 40 hex. Fix is PR #34 (`fix/cargo-full-sha`, `bin/update-stack-tools` git_sha full=True, file repinned to fe288ae75df8...). Its `check` passes; it is NOT merged yet.
+- install.ps1 now skips mcptoon while it runs and warns if it ends up broken; install.sh only skips an already-present pin.
+- Skill folding NOT done: `mcptoon skills resolve` does not rank the new skills 1st/2nd (they are not in the folded catalog index), so they stay always-listed by decision.
 
 ## Next steps
-1. Close Claude Code/Cursor/OpenCode, run `uv tool install --force mcptoon==0.8.50`, then `mcptoon doctor` (expect 21 servers, 0 issues).
-2. Merge PR #33; watch `check`, `mcpfs`, `sync-comet`, `update-stack-tools` runs; then `gh workflow run "Update stack tools"`.
-3. Run `mcptoon skills resolve "<query>" --k 4` for 100x, icm-architect, fast-anything, cli-hub-meta-skill, rune-ui; add only skills ranking 1st/2nd to `tools/folded-skills.txt` and `skillOverrides` in `claude/settings.json`.
-4. Re-run the Cursor and OpenCode installers (`setup/setup.ps1`) so they pick up the 21-server config.
+1. Merge PR #34, then `gh run list` until `check` is green on main, then `gh workflow run "Update stack tools"` and confirm it stays green and comet syncs (`Sync comet branch`).
+2. Fully quit and restart Claude Code, Cursor, OpenCode; run `mcptoon doctor`.
+3. Optional: fold new skills only after adding them to the catalog roots and a resolve probe ranks them 1st/2nd (`tools/folded-skills.txt` + `skillOverrides` in `claude/settings.json`).
+4. Unmerged local edits: none besides stat-dirty `skills/*` EOL churn (ignore, do not commit).
 
 ## Open decisions
-- Fold the new skills (saves tokens) or leave them always-listed: recommend folding after the probe.
-- `bin/check-vault-notes` + pre-commit hook were skipped as redundant with the `check.yml` allowlist guard.
+- Rune is pinned to upstream HEAD fe288ae; installed binary is f15e6e9. Next install rebuilds it. Recommend letting it.
+- obsidian-wiki todo t4 can be marked done after PR #34 merges.
 <!-- handoff:narrative:end -->
 
 <!-- handoff:auto:begin -->
-## Auto status (2026-12-10 05:36)
-- branch: `feat/add-agent-tools`
-- uncommitted files: 67
+## Auto status (2026-12-17 18:17)
+- branch: `main`
+- uncommitted files: 3
 - recent commits:
-  - 026067c Add fast-anything, rune, mcpfs, CLI-Anything hub, 100x and icm-architect
-  - 2452f13 chore(stack): refresh tools and skills from upstream
-  - 4834a28 Harden installers, updater and CI; keep other projects out of this public repo (#32)
-  - 5c3e4bf chore(stack): refresh tools and skills from upstream
-  - ae7bc2a chore(stack): refresh tools and skills from upstream
+  - 46f28f9 chore(stack): refresh tools and skills from upstream
+  - 4387d57 Add fast-anything, rune, mcpfs, CLI-Anything hub, 100x, icm-architect (#33)
+  - 4393010 chore(stack): refresh tools and skills from upstream
+  - 0ef7b66 chore(stack): refresh tools and skills from upstream
+  - d907971 chore(stack): refresh tools and skills from upstream
 - OpenSpec active changes: none
 - edited last session (no summary): windows\render.py, _raw\2026-11-21-claude-config-audit-gotchas-2.md, .agent\handoff.md
 <!-- handoff:auto:end -->
