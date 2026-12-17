@@ -41,6 +41,11 @@ Each entry says what changed and whether anything needs doing beyond the re-run 
 - Main plus the Comet fallback: `playwright-fallback` / `chrome-devtools-fallback` attach to the real Comet profile (port 9223) via `bin/comet-*`. Merge main into this branch after each main change: `git merge origin/main`.
 ## 2026-12-17 Stack tools refreshed from upstream
 - Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npx @playwright/mcp -> 0.0.88
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
+## 2026-12-17 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
 - Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
 
 ## 2026-12-17 Stack tools refreshed from upstream
