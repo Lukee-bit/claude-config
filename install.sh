@@ -50,7 +50,12 @@ if [ $TOOLS -eq 1 ]; then
     ver=$(awk -v n="$n" '$1==n { v=$2; sub(/^v/,"",v); print v; exit }' tools/uv-tools.txt)
     if [ -n "$ver" ]; then echo "${n}==${ver}"; else echo "$n"; fi
   }
-  for t in jcodemunch-mcp mcp-obsidian mcptoon specify-cli semgrep; do run uv tool install --force "$(uv_spec "$t")" || true; done
+  # A running tool (the mcptoon gateway) locks its own files: skip a reinstall when the pin is already there.
+  for t in jcodemunch-mcp mcp-obsidian mcptoon specify-cli semgrep cli-anything-hub; do
+    spec="$(uv_spec "$t")"
+    if [ "$spec" != "$t" ] && uv tool list 2>/dev/null | grep -qx "$t v${spec#*==}"; then echo "  present: $spec"; continue; fi
+    run uv tool install --force "$spec" || true
+  done
   # claude/settings.json hardcodes obsidian-wiki's python3.12 site-packages path in its hooks.
   run uv tool install --force -p 3.12 "$(uv_spec obsidian-wiki)" || true
   run uv tool install --force -p 3.13 "$(uv_spec serena-agent)" || true
@@ -164,7 +169,7 @@ while read -r name url rev; do
   [ -z "$name" ] && continue; case "$name" in \#*) continue;; esac
   if [ "$name" = Kwipu ]; then dir="$HOME/.claude-tools/Kwipu"; else dir="$HOME/.claude-tools/src/$name"; fi
   if [ -d "$dir" ]; then
-    if [ "$name" = lukes-skills ]; then
+    if [ "$name" = lukes-skills ] || [ "$name" = 100x-engineer-skill ] || [ "$name" = mcpfs ]; then
       if [ $DRY -eq 1 ]; then echo "  would update $name @ $rev"
       else
         git -C "$dir" fetch -q origin 2>/dev/null || echo "  warning: could not fetch $name (offline?), using the local copy"
@@ -178,6 +183,30 @@ while read -r name url rev; do
   if git clone -q "$url" "$dir"; then git -C "$dir" checkout -q "$rev" || echo "  warning: could not check out $name @ $rev"
   else echo "  warning: could not clone $name; re-run to retry"; fi
 done < tools/git-sources.txt
+# 100x CLI: global npm link to the pinned clone. Never run `100x install`: it writes ~/.agents/skills, ~/.100x and ~/.local/bin.
+X100="$HOME/.claude-tools/src/100x-engineer-skill"
+if [ $DRY -eq 1 ]; then echo "  would npm install -g $X100 (needs Node >= 22)"
+elif [ -d "$X100" ]; then
+  if [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -ge 22 ]; then npm install -g "$X100" || echo "  warning: 100x CLI install failed; re-run to retry"
+  else echo "  skipped 100x CLI: needs Node >= 22"; fi
+fi
+say "cargo git tools (tools/cargo-git.txt; skipped without Rust)"
+if command -v cargo >/dev/null; then
+  while read -r name url rev crate; do
+    [ -z "$name" ] && continue; case "$name" in \#*) continue;; esac
+    if [ $DRY -eq 1 ]; then echo "  would cargo install $name @ $rev"; continue; fi
+    if command -v "$name" >/dev/null && [ "$("$name" --version 2>/dev/null | grep -c "${rev:0:12}")" -gt 0 ]; then echo "  $name present @ ${rev:0:12}"; continue; fi
+    cargo install --git "$url" --rev "$rev" "$crate" --locked || echo "  warning: cargo install $name failed; re-run to retry"
+  done < tools/cargo-git.txt
+  # mcpfs: upstream mounts through FUSE (Linux only); our overlay crate exports the same tree as plain files everywhere.
+  MCPFS="$HOME/.claude-tools/src/mcpfs"
+  if [ $DRY -eq 1 ]; then echo "  would build mcpfs-export from tools/mcpfs-export"
+  elif [ -d "$MCPFS" ]; then
+    rm -rf "$MCPFS/mcpfs-export" && mkdir -p "$MCPFS/mcpfs-export" && cp -R tools/mcpfs-export/. "$MCPFS/mcpfs-export/"
+    grep -q '"mcpfs-export"' "$MCPFS/Cargo.toml" || sed -i.bak 's/members = \[/members = ["mcpfs-export", /' "$MCPFS/Cargo.toml"
+    (cd "$MCPFS" && cargo install --path mcpfs-export) || echo "  warning: mcpfs-export build failed; re-run to retry"
+  fi
+else echo "  cargo not found: rune and mcpfs skipped (install Rust via https://rustup.rs to enable)"; fi
 # The marker file (not the venv's python) says the dependencies finished, so a failed pip install is retried on re-run.
 KV="$HOME/.claude-tools/Kwipu/.venv"
 if [ $DRY -eq 0 ] && [ -d "$HOME/.claude-tools/Kwipu" ] && [ ! -f "$KV/.deps-ok" ]; then

@@ -173,6 +173,22 @@
         "__HOME__/.claude-tools/bin/bili-mcp"
       ],
       "args": []
+    },
+    "fast-anything": {
+      "transport": "stdio",
+      "command": [
+        "/opt/homebrew/bin/fast-anything"
+      ],
+      "args": [
+        "mcp"
+      ]
+    },
+    "rune": {
+      "transport": "stdio",
+      "command": [
+        "__HOME__/.claude-tools/bin/rune-mcp"
+      ],
+      "args": []
     }
   }
 }
