@@ -1,4 +1,4 @@
-jcodemunch-mcp v1.108.557
+jcodemunch-mcp v1.108.558
 mcp-obsidian v0.2.3
 mcptoon v0.8.53
 obsidian-wiki v2026.12.5
