@@ -39,6 +39,12 @@ Each entry says what changed and whether anything needs doing beyond the re-run 
 
 ## 2026-11-17 comet branch
 - Main plus the Comet fallback: `playwright-fallback` / `chrome-devtools-fallback` attach to the real Comet profile (port 9223) via `bin/comet-*`. Merge main into this branch after each main change: `git merge origin/main`.
+## 2026-12-19 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @astryxdesign/cli 0.7.28 -> 0.7.29; npm agent-device 0.22.6 -> 0.22.7; npm context-mode 2.2.21 -> 2.2.22; npm @el4cteo/fast-anything 3.0.0 -> 3.1.0; brew ollama 0.40.23 -> 0.40.24; brew pnpm 12.29.0 -> 12.30.1; git 100x-engineer-skill b0a2278 -> da712c6; npx @upstash/context7-mcp -> 4.9.15
+- Skills synced: 16 (brand, design-system, unslop, 100x, 100x-adhd, 100x-bakeoff, 100x-continue, 100x-grind, 100x-judge, 100x-mockup, 100x-overnight, 100x-report…)
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
 ## 2026-12-18 Stack tools refreshed from upstream
 - Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
 - Version bumps: uv jcodemunch-mcp 1.108.557 -> 1.108.558; brew node 26.15.0 -> 26.15.1; release lightpanda-macos -> 1.0.10
