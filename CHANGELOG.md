@@ -37,6 +37,12 @@
 Newest first. `config-sync` shows these lines to Claude when the repo moves ahead of what is installed; `/config-update` applies them.
 Each entry says what changed and whether anything needs doing beyond the re-run installer (`config-sync apply` does the re-run).
 
+## 2026-12-20 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @astryxdesign/cli 0.7.29 -> 0.7.30; npm @el4cteo/fast-anything 3.1.0 -> 3.1.1; uv jcodemunch-mcp 1.108.558 -> 1.108.559; uv mcptoon 0.8.53 -> 0.8.54; brew ollama 0.40.24 -> 0.40.25
+- Skills synced: 4 (brand, design-system, ui-styling, agent-device)
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
 ## 2026-12-19 Stack tools refreshed from upstream
 - Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
 - Version bumps: npm @astryxdesign/cli 0.7.28 -> 0.7.29; npm agent-device 0.22.6 -> 0.22.7; npm context-mode 2.2.21 -> 2.2.22; npm @el4cteo/fast-anything 3.0.0 -> 3.1.0; brew ollama 0.40.23 -> 0.40.24; brew pnpm 12.29.0 -> 12.30.1; git 100x-engineer-skill b0a2278 -> da712c6; npx @upstash/context7-mcp -> 4.9.15
