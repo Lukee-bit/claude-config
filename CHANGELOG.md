@@ -43,6 +43,12 @@ Each entry says what changed and whether anything needs doing beyond the re-run 
 
 ## 2026-12-23 Stack tools refreshed from upstream
 - Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: git 100x-engineer-skill 9e4dcf8 -> 2740a3c
+- Skills synced: 14 (ui-ux-pro-max, 100x, 100x-adhd, 100x-bakeoff, 100x-continue, 100x-grind, 100x-judge, 100x-mockup, 100x-overnight, 100x-report, 100x-setup, 100x-solo…)
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
+## 2026-12-23 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
 - Version bumps: npm @astryxdesign/cli 0.7.32 -> 0.7.33; npm agent-device 0.22.9 -> 0.22.10; npm context-mode 2.2.23 -> 2.2.24; uv jcodemunch-mcp 1.108.560 -> 1.108.561; git Kwipu 953aba1 -> e5af01f; npx @upstash/context7-mcp -> 4.9.19
 - Skills synced: 2 (design-system, llm-wiki)
 - Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
