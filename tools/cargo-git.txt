@@ -1,2 +1,2 @@
 # cargo install --git targets: name  url  pinned-commit  crate  (read by install.ps1 and install.sh)
-rune https://github.com/anomalyco/rune d689c77bcda6b5bb2bf66b9e6f78d8a7e223eed9 rune-cli
+rune https://github.com/anomalyco/rune 080b6271e3f0d3e15b2d7c0a718265217a6a8084 rune-cli

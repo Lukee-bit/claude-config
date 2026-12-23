@@ -1,5 +1,5 @@
 # External repos cloned by the installers: name  url  pinned-commit  (read by install.ps1 and install.sh)
-Kwipu https://github.com/benmaster82/Kwipu 953aba1
+Kwipu https://github.com/benmaster82/Kwipu e5af01f
 lukes-skills https://github.com/Lukee-bit/lukes-skills 48d9dcc
 100x-engineer-skill https://github.com/DeadInternetStudios/100x-engineer-skill 9e4dcf8
 mcpfs https://github.com/openai/mcpfs 48b359f
