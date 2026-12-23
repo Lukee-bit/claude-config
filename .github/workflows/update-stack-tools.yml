@@ -1,7 +1,6 @@
 name: Update stack tools
 # Keeps tools/ pins and vendored skills/ in sync with each upstream source repo.
-# Runs daily and on demand. Commits land on main via the ruleset-bypass deploy key
-# (same secret as sync-comet); sync-comet then merges main into comet.
+# Runs daily and on demand. Commits land on main via the ruleset-bypass deploy key.
 on:
   schedule:
     - cron: "17 6 * * *" # 06:17 UTC daily
@@ -29,7 +28,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          # Same deploy key as sync-comet; on the protect-main ruleset bypass list.
+          # Deploy key on the protect-main ruleset bypass list.
           ssh-key: ${{ secrets.COMET_SYNC_KEY }}
 
       - name: Setup Node

@@ -1,12 +1,16 @@
 # Changelog
 
+## 2026-12-22 One branch: `main`
+- `main` is now the only branch and Chrome the only fallback browser. The second branch, its sync workflow and every reference to them are removed.
+- Action: a clone on any other branch must run `git switch main`, then `config-sync apply`. Machines already on `main`: none.
+
 ## 2026-12-18 Every tool listed, jCodeMunch indexes new workspaces
 - `bin/index-bootstrap` now also builds the jCodeMunch index (`jcodemunch-mcp index --no-ai-summaries`, incremental). Its own SessionStart hook only fires on compact, resume and fork, so a new workspace stayed unindexed until an agent asked. Claude Code, Cursor and OpenCode all call this script.
 - README: `Source repositories` and `Skill sources` now list every tool the repo installs (fast-anything, CLI-Anything hub, 100x, icm-architect, rune, mcpfs and mcpfs-export, lightpanda-windows-port, ScanCode, agent-desktop, agent-device, Expo skills, react-native-best-practices, karpathy-guidelines). `What happens in a new project` is now a table that also says which tools are deliberately not auto-initialized and why.
 
 ## 2026-12-17 mcpfs-export on Windows, updater gated by the static check
 - `mcpfs-export` now resolves a bare program name through PATH and PATHEXT, so `-- fast-anything mcp` works against npm `.cmd` shims on Windows. `mcpfs.yml` tests it with a demo shim on all three OSes.
-- `update-stack-tools` writes full 40-char shas for cargo git pins (the 7-char one turned `check` red on main and comet).
+- `update-stack-tools` writes full 40-char shas for cargo git pins (the 7-char one turned `check` red on main).
 - The daily updater workflow now runs `windows/check-render.py`, `bash -n install.sh` and `py_compile` before it commits, so a bad pin never lands on main.
 - README and `windows/README.md` list fast-anything, cli-hub, 100x, rune, mcpfs-export and icm-architect, with the Windows gotchas.
 
@@ -198,7 +202,7 @@ Each entry says what changed and whether anything needs doing beyond the re-run 
 - Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
 
 ## 2026-11-30 Stack tools track upstream automatically
-- Added `tools/stack-sources.json` (upstream map for every pin and vendored skill) and `bin/update-stack-tools` (refreshes npm/uv/brew/git/npx pins, binary release tags, and `skills/` from each source repo). `.github/workflows/update-stack-tools.yml` runs daily and on changes to that map, commits to `main` with the ruleset-bypass deploy key; `sync-comet` then merges into `comet`.
+- Added `tools/stack-sources.json` (upstream map for every pin and vendored skill) and `bin/update-stack-tools` (refreshes npm/uv/brew/git/npx pins, binary release tags, and `skills/` from each source repo). `.github/workflows/update-stack-tools.yml` runs daily and on changes to that map, commits to `main` with the ruleset-bypass deploy key.
 - Installers now install uv tools at the versions pinned in `tools/uv-tools.txt` (`name==ver`), matching how npm globals are pinned.
 - One-shot refresh applied: Caveman CLI 5.1.0, OpenSpec 2.2.0, context-mode 2.2.4, mcptoon 0.8.41, jCodeMunch 1.108.510, Lightpanda 1.0.6, Context7/Playwright/Chrome DevTools MCP bumps, and vendored skills synced from their upstreams (Orca stubs, astryx, google-maps-scraper left local).
 - Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`. On an existing Caveman install, re-run `caveman setup` after the CLI bump so the proxy matches 5.x.
@@ -230,13 +234,9 @@ Each entry says what changed and whether anything needs doing beyond the re-run 
 - Still ignored: `.env`, `.obsidian/plugins/` (API key), `.codegraph/` (rebuild with `codegraph init -y`), `.claude/settings.local.json`, `.serena/project.local.yml`, caches. `.agent/mcp-servers.json` uses `$HOME` in paths.
 - Action: none. In a new clone, import the server list with `mcptoon import --file .agent/mcp-servers.json --write` and fix paths.
 
-## 2026-11-17 comet branch stays in sync automatically
-- `.github/workflows/sync-comet.yml` merges every push to main into `comet` (the only deviation is the fallback browser). A merge conflict fails the run and leaves `comet` untouched; resolve it by hand. Nothing to do on machines.
-
-## 2026-11-17 Standard Chrome fallback on main; Comet moves to the `comet` branch
-- The fallback browser (when Lightpanda cannot do the job) is now Chrome through `playwright-fallback` and `chrome-devtools-fallback`: stock Playwright MCP and Chrome DevTools MCP, each launching its own Chrome with its own profile. Needs only Chrome installed. The `bin/comet-*` helpers and the `*-comet` servers are gone from main.
-- Comet users: `git checkout comet` (main plus a fallback that attaches to your real Comet profile on port 9223). The server names are the same on both branches, so `CLAUDE.md` does not differ.
-- Action: `mcptoon remove playwright-comet chrome-devtools-comet`, re-run `./install.sh`, and update `~/.claude/CLAUDE.md` browser policy from `claude/CLAUDE.md`. Restart Claude Code.
+## 2026-11-17 Standard Chrome fallback
+- The fallback browser (when Lightpanda cannot do the job) is now Chrome through `playwright-fallback` and `chrome-devtools-fallback`: stock Playwright MCP and Chrome DevTools MCP, each launching its own Chrome with its own profile. Needs only Chrome installed.
+- Action: re-run `./install.sh`, and update `~/.claude/CLAUDE.md` browser policy from `claude/CLAUDE.md`. Restart Claude Code.
 
 ## 2026-11-17 OpenPencil replaced by FigCraft
 - Removed the `open-pencil` gateway server, its skill and the `@open-pencil/*` npm packages. Design work goes through `figcraft` (CLI + MCP, updated to 0.18.1) and the existing `fig-mcp` / `fig-parser` for Figma `.fig` files. `install.sh` now fetches `figcraft-cli` into `~/.artcraft/bin`.

@@ -14,7 +14,7 @@ It started on 2026-11-01 as a portable snapshot of one Claude Code setup: the ho
 - **Agents that remember.** `.agent/handoff.md`, `.agent/memory/` and the obsidian-wiki hooks record where work stopped and which rules bind the project. Any harness can pick it up, and every project becomes an Obsidian vault.
 - **One owner per job.** Each task (searching code, finding callers, reading docs, browsing, memory) has exactly one designated tool, so tools do not fight. The table is below.
 - **Guarded by default.** The guard-pack hooks block piped remote scripts, `--no-verify`, secret reads and force pushes. Semgrep runs locally with no account. Browsing goes through Lightpanda first. `export.py` scans for secrets before anything is committed.
-- **Stays current.** `bin/config-sync` notices when the repo moves ahead of the machine, and `CHANGELOG.md` says what changed and whether you need to act. A personal branch (`comet`) follows `main` automatically.
+- **Stays current.** `bin/config-sync` notices when the repo moves ahead of the machine, and `CHANGELOG.md` says what changed and whether you need to act.
 - **Made for people and for agents.** Humans double-click. An agent can be pointed at [`INSTALL-FOR-AGENTS.md`](INSTALL-FOR-AGENTS.md) or run the same installer without prompts.
 
 The idea: build one carefully tuned workshop, then carry it to any machine and hand it to any agent, with no re-explaining and no drift.
@@ -46,10 +46,9 @@ If something fails, the installers warn and continue instead of stopping; the fi
 
 The base installer (`install.ps1` / `install.sh`) owns the shared stack; the Cursor and OpenCode installers wire those harnesses to it. The one-click setup runs them in order.
 
-## Branches
+## Branch
 
-- `main` is the shared configuration.
-- `comet` is `main` plus the Comet browser fallback (the `bin/comet-*` launchers and the two fallback servers in `mcptoon/config.json`). The Claude model preference (`opusplan` with an Opus advisor) is in `main`, so both branches ship it. A workflow merges every push to `main` into `comet`, so it never falls behind.
+- `main` is the only branch: every machine installs and updates from it.
 - `.config-branch` names the branch a ZIP download should become a git checkout of, so `config-sync` updates keep working.
 
 ## What the stack does
@@ -167,12 +166,12 @@ INSTALL-FOR-AGENTS.md  steps for an agent given this repo
 - OpenSpec and spec-kit overlap; both are kept on purpose.
 - Caveman writes its own hooks per machine (`caveman setup`); the installer strips the copies in the repo and substitutes your Homebrew prefix. If Node moves, re-run the installer.
 
-- Browser policy: Lightpanda is the primary browser. `playwright` needs `--isolated` against it (otherwise "No page on the STARTUP session"). The Chrome fallback (`playwright-fallback`, `chrome-devtools-fallback`) starts its own Chrome window with a separate profile. Comet users: use the `comet` branch (main plus a fallback that attaches to your real Comet profile). Claude Desktop's own browser setting cannot be pointed at Lightpanda; the deny rules cover Claude Code only. `lightpanda mcp` and CDP attach were tested; screenshots and logged-in pages need the Chrome fallback.
+- Browser policy: Lightpanda is the primary browser. `playwright` needs `--isolated` against it (otherwise "No page on the STARTUP session"). The Chrome fallback (`playwright-fallback`, `chrome-devtools-fallback`) starts its own Chrome window with a separate profile. Claude Desktop's own browser setting cannot be pointed at Lightpanda; the deny rules cover Claude Code only. `lightpanda mcp` and CDP attach were tested; screenshots and logged-in pages need the Chrome fallback.
 
 - Serena runs in its `claude-code` context, so through mcptoon it exposes `initial_instructions` and `serena_repl`; the symbol tools are called through the repl. Only `guard-pack` from claude-code-hooks is installed (it bundles the seven guard hooks); the other catalog plugins are not. Guard plugins block edits to hook and settings files by design: disable one for a session if you need to change them. Perplexity MCP and Semgrep Guardian were dropped because they need paid accounts.
 
 ## Keeping it current
-Tool and skill versions are pinned in `tools/` (and vendored under `skills/`) from the upstream map in `tools/stack-sources.json`. `.github/workflows/update-stack-tools.yml` runs daily, refreshes every pin and vendored skill from its source repo via `bin/update-stack-tools`, commits to `main`, and `sync-comet` then merges into `comet`. A fresh install therefore gets the latest stack the automation has applied.
+Tool and skill versions are pinned in `tools/` (and vendored under `skills/`) from the upstream map in `tools/stack-sources.json`. `.github/workflows/update-stack-tools.yml` runs daily, refreshes every pin and vendored skill from its source repo via `bin/update-stack-tools`, and commits to `main`. A fresh install therefore gets the latest stack the automation has applied.
 
 On a machine that already has the config: double-click `Update.cmd` / `Update.command`, or run `~/.claude-tools/bin/config-sync apply` (or `/config-update`). That pulls the recorded clone, refreshes pinned tools, and re-runs setup for the harnesses this machine uses. Re-running `Install.cmd` / `Install.command` also pulls and refreshes when the clone is already present. After changing the stack by hand, run `python3 export.py`, review `git diff`, commit. The script scans its output for secret-like strings and stops if it finds any. Never add `~/.claude.json`, transcripts, `obsidian.env` or `.env` files. To refresh pins/skills locally: `python3 bin/update-stack-tools`.
 

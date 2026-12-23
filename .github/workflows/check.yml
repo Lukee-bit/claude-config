@@ -1,10 +1,10 @@
 name: check
 # Satisfies the protect-main ruleset required status check named `check`.
-# Runs on PRs and on main and comet, so everything here must also pass with comet's extra bin/comet-* scripts.
+# Runs on PRs and on main.
 on:
   pull_request:
   push:
-    branches: [main, comet]
+    branches: [main]
 
 jobs:
   check:
