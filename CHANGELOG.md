@@ -41,6 +41,12 @@
 Newest first. `config-sync` shows these lines to Claude when the repo moves ahead of what is installed; `/config-update` applies them.
 Each entry says what changed and whether anything needs doing beyond the re-run installer (`config-sync apply` does the re-run).
 
+## 2026-12-24 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @astryxdesign/cli 0.7.33 -> 0.7.34; npm agent-device 0.22.10 -> 0.22.12; npm @el4cteo/fast-anything 3.2.0 -> 3.5.0; uv jcodemunch-mcp 1.108.561 -> 1.108.562; git Kwipu e5af01f -> 4fe6a1f; git 100x-engineer-skill 2740a3c -> dee4cc9
+- Skills synced: 3 (design, ui-ux-pro-max, fast-anything)
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
 ## 2026-12-23 Stack tools refreshed from upstream
 - Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
 - Version bumps: git 100x-engineer-skill 9e4dcf8 -> 2740a3c
