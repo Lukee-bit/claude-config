@@ -1,6 +1,6 @@
-jcodemunch-mcp v1.108.562
+jcodemunch-mcp v1.108.567
 mcp-obsidian v0.2.3
-mcptoon v0.8.57
+mcptoon v0.8.58
 obsidian-wiki v2026.12.5
 scancode-toolkit v33.0.0
 semgrep v1.190.0

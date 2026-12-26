@@ -1,12 +1,12 @@
-@astryxdesign/cli@0.7.35
+@astryxdesign/cli@0.7.36
 @bilalba/fig-mcp@1.1.5
 @caveman-ai/cli@5.1.0
 @colbymchenry/codegraph@1.6.7
 @fission-ai/openspec@2.4.2
 agent-desktop@1.4.1
-agent-device@0.22.14
+agent-device@0.22.15
 billion-context@0.1.219
-context-mode@2.2.24
+context-mode@2.2.25
 npm@12.2.3
 ui-ux-pro-max-cli@2.15.0
 @el4cteo/fast-anything@4.0.1
