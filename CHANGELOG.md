@@ -41,6 +41,12 @@
 Newest first. `config-sync` shows these lines to Claude when the repo moves ahead of what is installed; `/config-update` applies them.
 Each entry says what changed and whether anything needs doing beyond the re-run installer (`config-sync apply` does the re-run).
 
+## 2026-12-27 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm agent-device 0.22.15 -> 0.22.16; uv jcodemunch-mcp 1.108.567 -> 1.108.571; brew ollama 0.40.25 -> 0.40.26; brew pnpm 12.30.1 -> 12.31.0; git 100x-engineer-skill 37ee2d6 -> 34b7ad3
+- Skills synced: 4 (ui-styling, unslop, agent-device, 100x)
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
 ## 2026-12-26 Stack tools refreshed from upstream
 - Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
 - Version bumps: npm @astryxdesign/cli 0.7.35 -> 0.7.36; npm agent-device 0.22.14 -> 0.22.15; npm context-mode 2.2.24 -> 2.2.25; uv jcodemunch-mcp 1.108.562 -> 1.108.567; uv mcptoon 0.8.57 -> 0.8.58; git 100x-engineer-skill 07480ef -> 37ee2d6; release lightpanda-macos -> 1.0.11
