@@ -41,6 +41,12 @@
 Newest first. `config-sync` shows these lines to Claude when the repo moves ahead of what is installed; `/config-update` applies them.
 Each entry says what changed and whether anything needs doing beyond the re-run installer (`config-sync apply` does the re-run).
 
+## 2026-12-28 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm agent-device 0.22.16 -> 0.22.21; uv jcodemunch-mcp 1.108.571 -> 1.108.572; uv mcptoon 0.8.58 -> 0.8.61; uv obsidian-wiki 2026.12.5 -> 2026.12.6
+- Skills synced: 5 (ui-ux-pro-max, mcptoon, llm-wiki, wiki-capture, wiki-query)
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
 ## 2026-12-27 Stack tools refreshed from upstream
 - Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
 - Version bumps: npm agent-device 0.22.15 -> 0.22.16; uv jcodemunch-mcp 1.108.567 -> 1.108.571; brew ollama 0.40.25 -> 0.40.26; brew pnpm 12.30.1 -> 12.31.0; git 100x-engineer-skill 37ee2d6 -> 34b7ad3
