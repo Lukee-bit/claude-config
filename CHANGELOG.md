@@ -41,6 +41,11 @@
 Newest first. `config-sync` shows these lines to Claude when the repo moves ahead of what is installed; `/config-update` applies them.
 Each entry says what changed and whether anything needs doing beyond the re-run installer (`config-sync apply` does the re-run).
 
+## 2026-12-29 Stack tools refreshed from upstream
+- Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
+- Version bumps: npm @fission-ai/openspec 2.4.2 -> 2.5.0; uv mcptoon 0.8.61 -> 0.8.65; git Kwipu 4fe6a1f -> cfbd235; npx @upstash/context7-mcp -> 4.9.21
+- Action: re-run the installer (`config-sync apply`), or `Install.cmd` / `Install.command`.
+
 ## 2026-12-28 Stack tools refreshed from upstream
 - Pins and vendored skills updated by `bin/update-stack-tools` from `tools/stack-sources.json`.
 - Version bumps: npm agent-device 0.22.16 -> 0.22.21; uv jcodemunch-mcp 1.108.571 -> 1.108.572; uv mcptoon 0.8.58 -> 0.8.61; uv obsidian-wiki 2026.12.5 -> 2026.12.6
